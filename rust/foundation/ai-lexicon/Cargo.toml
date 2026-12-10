@@ -1,0 +1,14 @@
+[package]
+name = "hermes-core-ai-lexicon"
+# LUTETIUM_V1 D6:平台套件独立 SemVer(ADR-D2-2;kit 版本轨与宿主解耦)
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+# modelidentity 序列化 derive(client 目录的持久行形态)。
+serde.workspace = true
+# preserve_order(TRANSPARENT_V1 A2):错误信封重序列化保持键序,与 primitives 同纪律。
+serde_json.workspace = true

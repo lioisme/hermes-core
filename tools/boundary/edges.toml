@@ -1,0 +1,68 @@
+# tools/boundary/edges.toml — Hermes Core 编译期依赖边守卫规则清单(UNBIENNIUM_V1 P5/D10 fork)
+# 单源纪律同 宿主仓:逻辑 = edge_guard.rs;规则 = 本清单;机检 = check.mjs/check_metadata.mjs。
+# crate 名一律去 hermes-core- 前缀的短名;零内部依赖 crate 用 "a >" 占位。
+
+edges = [
+    "kit > primitives",
+    "kit > ai-lexicon",
+    "kit > data",
+    "kit > pricing",
+    "kit > routing",
+    "kit > usage",
+    "kit > modelcatalog",
+    "kit > drivers",
+    "kit > protocol-openai-completions",
+    "kit > protocol-openai-responses",
+    "kit > protocol-anthropic-messages",
+    "kit > protocol-gemini",
+    "kit > driver-support",
+
+    "primitives >",
+    # UNHEXQUADIUM_V1 TH-WP-06:AI 词汇四模块自 primitives 迁出,独立纯叶子 crate。
+    "ai-lexicon >",
+    "data > primitives",
+    "pricing > primitives",
+    "routing > primitives",
+    "routing > drivers",
+    "usage >",
+    "modelcatalog > primitives",
+    "modelcatalog > ai-lexicon",
+    "drivers > primitives",
+    "protocol-openai-completions > drivers",
+    "protocol-openai-completions > primitives",
+    "protocol-openai-responses > drivers",
+    "protocol-openai-responses > primitives",
+    "protocol-openai-responses > protocol-openai-completions",
+    "protocol-anthropic-messages > drivers",
+    "protocol-anthropic-messages > primitives",
+    "protocol-gemini > drivers",
+    "protocol-gemini > primitives",
+    "driver-support > drivers",
+    "driver-support > primitives",
+    "driver-support > protocol-openai-completions",
+    "driver-support > protocol-openai-responses",
+    "driver-support > protocol-anthropic-messages",
+    "driver-support > protocol-gemini",
+]
+
+dev_edges = []
+
+forbid_external = [
+    "primitives ! sqlx",
+    "primitives ! reqwest",
+    "primitives ! axum",
+    "ai-lexicon ! sqlx",
+    "ai-lexicon ! reqwest",
+    "ai-lexicon ! axum",
+    "data ! reqwest",
+    "data ! axum",
+    "routing ! sqlx",
+    "routing ! axum",
+    "usage ! reqwest",
+    "usage ! axum",
+    "modelcatalog ! reqwest",
+    "modelcatalog ! sqlx",
+    "modelcatalog ! axum",
+    "drivers ! sqlx",
+    "drivers ! axum",
+]

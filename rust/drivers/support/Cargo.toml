@@ -1,0 +1,35 @@
+[package]
+name = "hermes-core-driver-support"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+# RADON_V1 D2:厂商驱动的共享技术底座(不是驱动 —— 零 inventory 注册)。
+# 22 枚 vendor crate 只声明 manifest/目录/OAuth 事实,协议编解码与出站纪律
+# 全部复用本 crate + protocols/* 脚手架(C9/C10 不变量不变)。
+[dependencies]
+hermes-core-drivers.workspace = true
+# TG05/D3:上游余额面整数算术与 decimal string 单点(shared::money)
+hermes-core-primitives.workspace = true
+hermes-core-protocol-openai-completions.workspace = true
+hermes-core-protocol-openai-responses.workspace = true
+hermes-core-protocol-anthropic-messages.workspace = true
+hermes-core-protocol-gemini.workspace = true
+async-trait.workspace = true
+serde_json.workspace = true
+# BOHRIUM_V1 D5:代理客户端构建失败落回直连的留痕
+tracing.workspace = true
+reqwest = { workspace = true, features = ["stream"] }
+futures.workspace = true
+async-stream.workspace = true
+bytes.workspace = true
+base64.workspace = true
+sha2.workspace = true
+uuid.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio = { workspace = true, features = ["full"] }

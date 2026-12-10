@@ -1,0 +1,23 @@
+[package]
+name = "hermes-core-routing"
+# ADR-ND-3:业务核心域独立 SemVer(0.1.0 起;库发布轨与宿主/kit 解耦,CHANGELOG「Core」分节)
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+hermes-core-primitives.workspace = true
+hermes-core-drivers.workspace = true
+serde.workspace = true
+uuid.workspace = true
+dashmap.workspace = true
+parking_lot.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+# PRASEODYMIUM_V1 D9:random 策略随机源标准化(UUID 截断 → rand 标准件)
+rand.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

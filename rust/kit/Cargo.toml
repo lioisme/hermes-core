@@ -1,0 +1,22 @@
+[package]
+name = "hermes-core-kit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+hermes-core-primitives.workspace = true
+hermes-core-ai-lexicon.workspace = true
+hermes-core-data.workspace = true
+hermes-core-pricing.workspace = true
+hermes-core-routing.workspace = true
+hermes-core-usage.workspace = true
+hermes-core-modelcatalog.workspace = true
+hermes-core-drivers.workspace = true
+hermes-core-protocol-openai-completions.workspace = true
+hermes-core-protocol-openai-responses.workspace = true
+hermes-core-protocol-anthropic-messages.workspace = true
+hermes-core-protocol-gemini.workspace = true
+hermes-core-driver-support.workspace = true

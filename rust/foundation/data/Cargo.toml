@@ -1,0 +1,21 @@
+[package]
+name = "hermes-core-data"
+# LUTETIUM_V1 D6:平台套件独立 SemVer(ADR-D2-2;kit 版本轨与宿主解耦)
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+sqlx.workspace = true
+hermes-core-primitives.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+tempfile.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

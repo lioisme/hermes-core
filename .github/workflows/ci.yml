@@ -1,0 +1,43 @@
+name: Hermes Core CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hermes-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hermes-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: hermes-core
+      - name: fmt
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -j 2 -- -D warnings
+      - name: test
+        run: cargo test --workspace -j 2
+      - name: dependency and path boundary gate
+        run: node tools/boundary/check.mjs .
+      - name: boundary gate negative controls
+        run: node --test tools/boundary/check.test.mjs

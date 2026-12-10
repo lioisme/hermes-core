@@ -1,0 +1,23 @@
+[package]
+name = "hermes-core-protocol-openai-completions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+hermes-core-primitives.workspace = true
+hermes-core-drivers.workspace = true
+async-trait.workspace = true
+async-stream.workspace = true
+bytes.workspace = true
+futures.workspace = true
+reqwest = { workspace = true, features = ["stream", "gzip", "brotli"] }
+serde.workspace = true
+# BOHRIUM_V1 D5:代理客户端构建失败落回直连的留痕
+tracing.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread"] }

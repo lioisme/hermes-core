@@ -1,0 +1,22 @@
+{
+  "_doc": [
+    "MENDELEVIUM_V1 D6(MD-34):模型 id 归一化黄金语料 —— Rust `shared::modelvendor::normalize_model_id`",
+    "与前端镜像 `webui/src/lib/modelvendor.ts::normalizeModelId` 的共同事实源。",
+    "两侧测试各自读取本文件并逐例断言;任一侧偏离即红(禁各写一份表)。"
+  ],
+  "cases": [
+    { "in": "  GPT-4o  ", "out": "gpt-4o" },
+    { "in": "openai/gpt-4o", "out": "gpt-4o" },
+    { "in": "azure/gpt-4o", "out": "gpt-4o" },
+    { "in": "groq-llama-3.1-70b-versatile", "out": "llama-3-1-70b-versatile" },
+    { "in": "gpt-4o-2024-08-06", "out": "gpt-4o" },
+    { "in": "claude-3-5-sonnet@20240620", "out": "claude-3-5-sonnet" },
+    { "in": "gemini-2.5-pro[1M]", "out": "gemini-2-5-pro" },
+    { "in": "qwen2.5-72b-instruct", "out": "qwen2-5-72b" },
+    { "in": "gpt-4o-preview", "out": "gpt-4o" },
+    { "in": "llama-3.1-70b-versatile-fp8", "out": "llama-3-1-70b-versatile" },
+    { "in": "claude-3-opus@2024", "out": "claude-3-opus" },
+    { "in": "", "out": "" },
+    { "in": "   ", "out": "" }
+  ]
+}

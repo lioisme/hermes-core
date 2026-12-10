@@ -1,0 +1,41 @@
+[package]
+name = "hermes-core-drivers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+hermes-core-primitives.workspace = true
+async-trait.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true
+# UNQUADSEPTIUM_V1:read_capped_body(lib.rs:1399,143 批令⑦)用 `bytes_stream` ——
+# 本仓独立测试构建(-p hermes-core-drivers)曾缺 stream feature(多 crate 检查的
+# feature 统一化掩盖;按「用即声明」补齐)。
+reqwest = { workspace = true, features = ["stream"] }
+serde.workspace = true
+inventory.workspace = true
+uuid.workspace = true
+# CERASUS_V1 D2:请求级 HMAC 出站签名(sha2/hex 已为 workspace 常用版本)
+hmac.workspace = true
+sha2.workspace = true
+hex.workspace = true
+# COPPER_V1 D2:签名族扩张 —— HMAC-SHA1(Loomy account 腿)与 base64 编码
+sha1.workspace = true
+base64.workspace = true
+# account 腿规范串含 `Content-MD5` 段(空体为空串;非空体 = base64(MD5(body)))
+md-5.workspace = true
+# BOHRIUM_V1 D5:proxy_url prepare 期拒绝留痕(写路径纵深防御)
+tracing.workspace = true
+# PLATINUM_V1 D3:wire 契约自 shared 迁入(StreamHandle 字节流面)
+bytes.workspace = true
+futures.workspace = true
+# SEABORGIUM_V1 D11/O-50:信封系统提示词模板的 `{{DATE}}` 槽位渲染(本地日期
+# `%a %b %d %Y`,官方 CLI 同形;workspace 统一 default-features=false + clock)
+chrono.workspace = true
+httpdate.workspace = true
+# BOHRIUM_V1 D5:代理工厂测试(异步缓存用例)
+[dev-dependencies]
+tokio.workspace = true

@@ -1,0 +1,77 @@
+[workspace]
+resolver = "2"
+
+members = [
+    "rust/foundation/primitives",
+    "rust/foundation/ai-lexicon",
+    "rust/foundation/data",
+    "rust/foundation/pricing",
+    "rust/core/routing",
+    "rust/core/usage",
+    "rust/core/modelcatalog",
+    "rust/drivers/core",
+    "rust/drivers/protocols/openai-completions",
+    "rust/drivers/protocols/openai-responses",
+    "rust/drivers/protocols/anthropic-messages",
+    "rust/drivers/protocols/gemini",
+    "rust/drivers/support",
+    "rust/kit",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+repository = "https://github.com/lioisme/hermes-core"
+authors = ["lioisme"]
+
+# Versions and paths are owned by this independent workspace.
+[workspace.dependencies]
+hermes-core-data = { version = "0.1.0", path = "rust/foundation/data" }
+hermes-core-pricing = { version = "0.1.0", path = "rust/foundation/pricing" }
+hermes-core-routing = { version = "0.1.0", path = "rust/core/routing" }
+hermes-core-usage = { version = "0.1.0", path = "rust/core/usage" }
+hermes-core-modelcatalog = { version = "0.1.0", path = "rust/core/modelcatalog" }
+hermes-core-driver-support = { version = "0.1.0", path = "rust/drivers/support" }
+hermes-core-primitives = { version = "0.1.0", path = "rust/foundation/primitives" }
+hermes-core-ai-lexicon = { version = "0.1.0", path = "rust/foundation/ai-lexicon" }
+hermes-core-drivers = { version = "0.1.0", path = "rust/drivers/core" }
+hermes-core-protocol-openai-completions = { version = "0.1.0", path = "rust/drivers/protocols/openai-completions" }
+hermes-core-protocol-openai-responses = { version = "0.1.0", path = "rust/drivers/protocols/openai-responses" }
+hermes-core-protocol-anthropic-messages = { version = "0.1.0", path = "rust/drivers/protocols/anthropic-messages" }
+hermes-core-protocol-gemini = { version = "0.1.0", path = "rust/drivers/protocols/gemini" }
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+axum = { version = "0.8", features = ["macros"] }
+httpdate = "1"
+futures = "0.3"
+async-trait = "0.1"
+async-stream = "0.3"
+bytes = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+url = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+uuid = { version = "1", features = ["v4"] }
+aes-gcm = "0.10"
+sha2 = "0.11"
+hmac = "0.13"
+sha1 = "0.11"
+ipnet = "2"
+rand = "0.8"
+base64 = "0.22"
+hex = "0.4"
+md-5 = "0.10"
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+tracing = "0.1"
+thiserror = "2"
+dashmap = "6"
+parking_lot = "0.12"
+inventory = "0.3"
+tempfile = "3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

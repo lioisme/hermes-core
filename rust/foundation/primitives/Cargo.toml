@@ -1,0 +1,40 @@
+[package]
+name = "hermes-core-primitives"
+# LUTETIUM_V1 D6:平台套件独立 SemVer(ADR-D2-2;kit 版本轨与宿主解耦)
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+tracing.workspace = true
+serde.workspace = true
+# preserve_order(TRANSPARENT_V1 A2):serde_json Map 改用 IndexMap,重序列化保持
+# 上游键序 → 响应信封改写 model 后其余字节序不变,逼近字节级透明。
+serde_json.workspace = true
+thiserror.workspace = true
+bytes.workspace = true
+futures.workspace = true
+# HARMONY_V1 D6:时间单源(shared::time)—— 全链 RFC3339 UTC 唯一格式化点;
+# default-features 关闭,仅取 clock+std(R13:禁 chrono::Local 本地时区面)。
+chrono.workspace = true
+# STACK_V1 S1.1:加密原语单源(shared::crypto)—— AEAD/SHA-256/CSPRNG 唯一
+# 实现点,网关与身份组件的四处同构/散点实现全部收敛于此(审计 W3)。
+aes-gcm.workspace = true
+# TELLUR_V1 批次二:RSA-SHA256(PKCS#1 v1.5)签名与验签原语,同样收敛为本模块单源
+# (W3 的同类约束:AES-GCM 与 RSA 都不允许在网关/身份侧出现第二处直接依赖)。
+# 消费方 = 支付协议适配器(微信 APIv3 请求签名 + 支付宝通知验签)。
+rsa.workspace = true
+sha2.workspace = true
+ipnet.workspace = true
+rand.workspace = true
+base64.workspace = true
+# TERRA_V1 D8:限流窗口锁换 parking_lot(无毒化语义;已在 workspace 依赖树)
+parking_lot.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+# ratelimit 单测(tokio::test 宏 + sleep 推进窗长;实现本体零 tokio 依赖,
+# 锁全部 std Mutex)
+tokio.workspace = true
