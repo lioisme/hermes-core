@@ -43,6 +43,19 @@ pub enum CapacityRejection {
     Cooling { retry_after_secs: u64 },
 }
 
+/// Routing-time, read-only capacity observation for one candidate leg.
+///
+/// `credential_free` is true when the pool is anonymous (`credential_ids`
+/// empty) or at least one named credential has a free slot and is not cooling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CapacityHeadroom {
+    pub instance_inflight: u64,
+    pub instance_limit: u64,
+    pub instance_free: bool,
+    pub credential_free: bool,
+    pub credential_cooling: bool,
+}
+
 #[derive(Clone, Copy)]
 struct Cooldown {
     started: Instant,
@@ -300,6 +313,57 @@ impl CapacityState {
                 .then_some(cooldown_until)
                 .flatten(),
             observed_at: now_epoch(),
+        }
+    }
+
+    /// Read-only headroom for candidate ordering (never admits, never prunes).
+    ///
+    /// `credential_ids` = credentials this caller may actually use; an empty
+    /// slice means the anonymous path (instance limit only). The instance's
+    /// hot-updated limits win over the caller snapshot, matching `acquire_at`.
+    pub fn headroom(
+        &self,
+        instance_id: i64,
+        credential_ids: &[i64],
+        limits: CapacityLimits,
+    ) -> CapacityHeadroom {
+        let states = self.instances.lock();
+        let limits = states.limits.get(&instance_id).copied().unwrap_or(limits);
+        let Some(state) = states.counters.get(&instance_id) else {
+            return CapacityHeadroom {
+                instance_inflight: 0,
+                instance_limit: limits.max_concurrency,
+                instance_free: true,
+                credential_free: true,
+                credential_cooling: false,
+            };
+        };
+        let now = Instant::now();
+        let instance_free = limits.max_concurrency == 0 || state.inflight < limits.max_concurrency;
+        let mut credential_free = credential_ids.is_empty();
+        let mut credential_cooling = false;
+        for id in credential_ids {
+            match state.credentials.get(id) {
+                Some(credential) => {
+                    let cooling = credential
+                        .cooldown
+                        .is_some_and(|window| !window.remaining(now).is_zero());
+                    credential_cooling |= cooling;
+                    let room = limits.max_concurrency_per_credential == 0
+                        || credential.inflight < limits.max_concurrency_per_credential;
+                    if room && !cooling {
+                        credential_free = true;
+                    }
+                }
+                None => credential_free = true,
+            }
+        }
+        CapacityHeadroom {
+            instance_inflight: state.inflight,
+            instance_limit: limits.max_concurrency,
+            instance_free,
+            credential_free,
+            credential_cooling,
         }
     }
 }
@@ -1271,6 +1335,40 @@ mod tests {
         assert_eq!(counters.capacity.snapshot(7, None, new).inflight, 1);
         drop(b);
         assert!(CapacityPermit::acquire(counters, 3, 7, Some(3), new).is_ok());
+    }
+
+    #[test]
+    fn headroom_observes_slots_without_mutating() {
+        let state = CapacityState::default();
+        let limits = CapacityLimits {
+            max_concurrency: 2,
+            max_concurrency_per_credential: 1,
+            credential_cooldown_secs: 0,
+        };
+        let now = Instant::now();
+        let h = state.headroom(7, &[10], limits);
+        assert!(h.instance_free && h.credential_free && !h.credential_cooling);
+        state.acquire_at(7, Some(10), limits, now).unwrap();
+        let h = state.headroom(7, &[10], limits);
+        assert!(h.instance_free);
+        assert!(!h.credential_free);
+        assert!(!h.credential_cooling);
+        let h = state.headroom(7, &[10, 11], limits);
+        assert!(h.credential_free);
+        state.acquire_at(7, Some(11), limits, now).unwrap();
+        let h = state.headroom(7, &[10, 11], limits);
+        assert!(!h.instance_free);
+        let cooling = CapacityLimits {
+            credential_cooldown_secs: 10,
+            ..limits
+        };
+        state.update_limits(7, cooling);
+        state.release_at(7, Some(10), true, now, 100);
+        let h = state.headroom(7, &[10], cooling);
+        assert!(!h.credential_free);
+        assert!(h.credential_cooling);
+        let h = state.headroom(7, &[], limits);
+        assert!(h.credential_free);
     }
 
     #[test]
