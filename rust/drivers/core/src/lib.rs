@@ -2167,6 +2167,23 @@ pub trait UpstreamOAuthProvider: Send + Sync + std::fmt::Debug {
             "this provider does not implement the sms authorization flow".into(),
         ))
     }
+    /// 2026-12-11 第二批：SMS 第二步声明位——是否需要用户密码（用户名+密码+验证码）。
+    /// 默认 false；声明为 true 时宿主在 `start-sms` 收集可选密码并经
+    /// `start_sms_with_secret` 透传；密码由驱动写入加密 refresh 载荷，禁明文落库/日志。
+    fn sms_password_required(&self) -> bool {
+        false
+    }
+    /// 业主令 2026-12-11 第二批：带密码的短信流第一步。
+    /// 缺省委托 `start_sms`（密码被忽略）；需要密码的提供方重写本方法。
+    async fn start_sms_with_secret(
+        &self,
+        http: &reqwest::Client,
+        phone: &str,
+        _secret: Option<&str>,
+        ctx: &UpstreamChannelCtx,
+    ) -> Result<UpstreamFlowStart, DriverError> {
+        self.start_sms(http, phone, ctx).await
+    }
     /// 完成/轮询:授权码流传 `code` = Some,设备码流传 None。
     /// 设备码流的内部状态经 `poll_credential` 原样回传(D1 底座不解析)。
     async fn complete(
