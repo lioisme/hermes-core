@@ -183,7 +183,7 @@ pub fn parse_metadata(body: &Value, fetched_at: i64, source_priority: i64) -> Ve
             out.push(rec);
         }
     }
-    // 同名模型多家供应商声明:保留字段更全者;并列保留先出现(provider 键序稳定)。
+    // 同名模型多家厂商声明:保留字段更全者;并列保留先出现(provider 键序稳定)。
     let mut by_id: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut deduped: Vec<CatalogRecord> = Vec::new();
     for rec in out {

@@ -25,7 +25,7 @@ pub const ERROR_CODE_INSUFFICIENT_QUOTA: &str = "insufficient_quota";
 /// `pricing_url` 是**方言容忍多余键**的额外成员(QUARTZ_V1 D9/V298):参考实现
 /// 在限流/配额错误体里携带 `pricingUrl`(前端可跳转引导),HTTP 错误由
 /// `raw_error` 透传携带;本字段供**流内错误行**(非 OpenAI 流错误渲染
-/// 走 `api_err` 而非 raw 透传)挂载同语义 —— `None`(绝大多数供应商)时
+/// 走 `api_err` 而非 raw 透传)挂载同语义 —— `None`(绝大多数提供商)时
 /// 序列化零输出 ⇒ 官方四字段形状不变。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ApiError {

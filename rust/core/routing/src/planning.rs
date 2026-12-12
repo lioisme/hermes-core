@@ -106,7 +106,7 @@ pub fn plan_attempts(
 
 // ─── PRASEODYMIUM_V1 D2(ADR-P1 同构):凭证调度策略注册表 ─────────────────────
 //
-// 病灶(G-3):`plan_attempts` 是唯一序列形态,调用方零策略位 —— 供应商内部
+// 病灶(G-3):`plan_attempts` 是唯一序列形态,调用方零策略位 —— 提供商内部
 // (凭据×接入点)调度连一个可选策略都没有。本注册表把「序列形态」升格为一等
 // 对象:现状形态原样迁入为 `credential_major`(缺省,行为零漂移),另注册
 // `round_robin_endpoint_major` / `weighted_random` / `fill_first` 三种行业共识
@@ -151,7 +151,7 @@ impl AttemptPolicyKind {
     }
 }
 
-/// 凭证调度策略(供应商内部:凭据×接入点序列形态)。
+/// 凭证调度策略(提供商内部:凭据×接入点序列形态)。
 pub trait AttemptPolicy: Send + Sync {
     fn kind(&self) -> AttemptPolicyKind;
 

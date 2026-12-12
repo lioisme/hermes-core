@@ -115,7 +115,7 @@ pub struct PhysicalModel {
     /// 服务商特有参数 JSON(BP §4 关键约束;如 `{"base_url": "..."}`)
     #[serde(default)]
     pub config: Value,
-    // NOVA_V1 D4:出口协议字段退役 —— 模型协议集 = 供应商有效集(运行时派生,
+    // NOVA_V1 D4:出口协议字段退役 —— 模型协议集 = 提供商有效集(运行时派生,
     // api::protocols::effective_protocols 单源),出站协议经 Driver::invoke 的
     // `egress` 形参显式传递(单值列随迁移 025 退役)。
 }

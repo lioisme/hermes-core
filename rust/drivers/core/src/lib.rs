@@ -779,36 +779,88 @@ pub enum UaStrategy {
 
 /// 策略支持集静态片(派生只读,零运行期构造)。
 ///
-/// UNHEXBIUM W9(第一百五十九次业主令⑨):**openapi 恒三档 = 透传 / 网关默认 / 自定义**
-/// (缺省 = 网关默认 = Hermes Core UA);`WebReverse` / `AgentReverse`(`Locked`)唯一档 = 内置 UA。
-/// 旧形态按「有无内置 UA」派生 2–4 档 ⇒ 同一类型驱动支持集不同、缺省落在 built_in。
+/// 2026-12-12 业主令③:openapi 驱动在**声明了内置 UA**时增加 `built_in` 档,
+/// 与 Hermes-Core 网关 UA、自定义 UA 并列;未声明内置 UA 的驱动不提供该档
+/// (避免与网关缺省重复)。`Locked` 仍唯一档 = 内置 UA(前端置灰)。
 const UA_BUILTIN_ONLY: [UaStrategy; 1] = [UaStrategy::BuiltIn];
-const UA_OPENAPI: [UaStrategy; 3] = [
+const UA_OPENAPI_WITH_BUILTIN: [UaStrategy; 4] = [
+    UaStrategy::GatewayDefault,
+    UaStrategy::BuiltIn,
+    UaStrategy::Custom,
     UaStrategy::Passthrough,
+];
+const UA_OPENAPI: [UaStrategy; 3] = [
     UaStrategy::GatewayDefault,
     UaStrategy::Custom,
+    UaStrategy::Passthrough,
 ];
 
+impl UaStrategy {
+    /// Stable snake_case wire value (DB / API / settings).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::BuiltIn => "built_in",
+            Self::Passthrough => "passthrough",
+            Self::GatewayDefault => "gateway_default",
+            Self::Custom => "custom",
+        }
+    }
+
+    /// Closed-set parse; unknown = None (write paths fail closed).
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "built_in" => Some(Self::BuiltIn),
+            "passthrough" => Some(Self::Passthrough),
+            "gateway_default" => Some(Self::GatewayDefault),
+            "custom" => Some(Self::Custom),
+            _ => None,
+        }
+    }
+}
+
 impl DriverManifest {
-    /// UNTRIOCTIUM_V1 T1(令⑦)派生位 → **UNHEXBIUM_V1 W9(令⑨)改判**:
-    /// 支持集**只按类型**分两档,不再看「有无内置 UA」——
-    /// * `Locked`(`WebReverse` / `AgentReverse` 的指纹恒覆写)⇒ 恰 `[BuiltIn]`;
-    /// * 其余(openapi)⇒ 恰 `[Passthrough, GatewayDefault, Custom]`(契约 §B1-5)。
-    ///
-    /// 机判臂(fleet):`AgentReverse|WebReverse` ⇒ 本集 == [BuiltIn];`OpenApi` ⇒ 恰三档。
+    /// 支持集(派生只读):
+    /// * `Locked`(指纹恒覆写)⇒ 恰 `[BuiltIn]`;
+    /// * openapi 且声明内置 UA ⇒ `[GatewayDefault, BuiltIn, Custom, Passthrough]`;
+    /// * openapi 无内置 UA ⇒ `[GatewayDefault, Custom, Passthrough]`。
     pub fn supported_ua_strategies(&self) -> &'static [UaStrategy] {
         match self.user_agent_policy {
             UserAgentPolicy::Locked { .. } => &UA_BUILTIN_ONLY,
+            _ if self.builtin_user_agent().is_some() => &UA_OPENAPI_WITH_BUILTIN,
             _ => &UA_OPENAPI,
         }
     }
 
-    /// UNHEXBIUM V1 W9(令⑨):**缺省档单源** —— openapi 缺省 = Hermes Core 网关 UA,
-    /// `Locked` 缺省 = 内置 UA。旧形态缺省取支持集首项 ⇒ openapi 落在 built_in。
+    /// 缺省档单源 —— openapi 缺省 = Hermes-Core 网关 UA;`Locked` 缺省 = 内置 UA。
     pub fn default_ua_strategy(&self) -> UaStrategy {
         match self.user_agent_policy {
             UserAgentPolicy::Locked { .. } => UaStrategy::BuiltIn,
             _ => UaStrategy::GatewayDefault,
+        }
+    }
+
+    /// 实例 UA 策略 → `ChannelCredential.user_agent` 初值(单源)。
+    ///
+    /// `BuiltIn` 返回空串，交由 [`Self::prepare_credential`] 补内置 UA；`Locked`
+    /// 在 prepare 阶段恒覆写，本函数对 `built_in` 的返回值同样安全。
+    /// 凭据校验链与调用链必须共用本函数（issue #15 根因）。
+    pub fn resolve_instance_user_agent(
+        &self,
+        strategy: UaStrategy,
+        channel_ua: &str,
+        client_ua: &str,
+    ) -> String {
+        match strategy {
+            UaStrategy::BuiltIn => String::new(),
+            UaStrategy::GatewayDefault => crate::proxy::gateway_user_agent().to_string(),
+            UaStrategy::Custom => channel_ua.to_string(),
+            UaStrategy::Passthrough => {
+                if matches!(self.user_agent_policy, UserAgentPolicy::Passthrough) {
+                    client_ua.trim().to_string()
+                } else {
+                    String::new()
+                }
+            }
         }
     }
 }
@@ -1316,7 +1368,7 @@ pub struct DriverManifest {
     /// 逐个渲染声明的方法入口;写路径拒绝未声明方法的手贴凭据;底座调用路径零感知。
     /// 缺省 `&[ApiKey]`;空集 = 无用户获取方式(如内置凭据)。
     pub credential_acquisition: &'static [CredentialAcquisition],
-    /// 支持的出口协议(NOVA_V1 D4:渠道下逐模型**跟随供应商有效集**;
+    /// 支持的出口协议(NOVA_V1 D4:渠道下逐模型**跟随提供商有效集**;
     /// 调用期出站协议经 `Driver::invoke` 的 `egress` 形参显式传递)
     pub protocols: &'static [Protocol],
     pub form_schema: &'static [FieldSpec],
@@ -1796,7 +1848,12 @@ impl DriverManifest {
         //      出站统一由 `apply_user_agent` 守卫执行。
         match self.user_agent_policy {
             UserAgentPolicy::Locked { value } => {
-                cred.user_agent = value.to_string();
+                // 空锁 = 显式锁定到网关 UA（旧形态静默回落，语义不可见）。
+                cred.user_agent = if value.is_empty() {
+                    crate::proxy::gateway_user_agent().to_string()
+                } else {
+                    value.to_string()
+                };
                 // UNTRIOCTIUM T1(令⑦):指纹恒覆写亦封**任意头通道** ——
                 // `vendor_config.headers` 携带 User-Agent 一律剥除(该通道经
                 // `apply_extra_headers` 后插会胜出 UA 单点,构成指纹绕过面);
@@ -3947,7 +4004,7 @@ pub trait Driver: Send + Sync + std::fmt::Debug {
 
     /// 调用物理模型(纯技术调用,无任何业务逻辑;BP §5.2)。
     /// NOVA_V1 D4:`egress` = 本次调用的出站 wire 协议(底座按「入口方言 ∈
-    /// 供应商有效集」门禁解析,多协议厂商据此分派协议腿)。
+    /// 提供商有效集」门禁解析,多协议厂商据此分派协议腿)。
     /// APOGEE_V1 D6.2(trait v5):`policy` = 底座按 settings 键逐请求构造的
     /// 出站超时策略(驱动零硬编码超时)。
     async fn invoke(
@@ -4257,7 +4314,7 @@ pub trait Driver: Send + Sync + std::fmt::Debug {
 pub enum DriverError {
     /// 上游返回非 2xx:status + OpenAI 形态错误体(message/type/param/code)。
     /// `raw_error`(TRANSPARENT_V1 A6):上游 `error` 对象的完整 JSON(含官方四字段
-    /// 之外的供应商私有字段),网关据此字节级透传响应体,零字段损耗;None 时回退
+    /// 之外的提供商私有字段),网关据此字节级透传响应体,零字段损耗;None 时回退
     /// 四字段重建(非 JSON 错误体 / 内部构造)。
     #[error("upstream error {status}: {message}")]
     Upstream {
@@ -4298,7 +4355,7 @@ impl DriverError {
         DriverError::Transport(msg.into())
     }
 
-    /// 便捷构造:仅 status + message(无供应商私有字段,raw_error = None)。
+    /// 便捷构造:仅 status + message(无提供商私有字段,raw_error = None)。
     pub fn upstream_simple(status: u16, message: impl Into<String>) -> Self {
         DriverError::Upstream {
             status,
@@ -4851,37 +4908,94 @@ mod forge_tests {
     #[test]
     fn supported_ua_strategies_derives_closed_sets() {
         use crate::UaStrategy;
-        // UNHEXBIUM W9(令⑨):Locked ⇒ 仅内置;其余(openapi)⇒ 恒三档;缺省分开判。
-        assert_eq!(
-            manifest(Some(builtin()), UserAgentPolicy::Locked { value: "x/1" })
-                .supported_ua_strategies(),
-            &[UaStrategy::BuiltIn]
-        );
-        assert_eq!(
-            manifest(Some(builtin()), UserAgentPolicy::Locked { value: "x/1" })
-                .default_ua_strategy(),
-            UaStrategy::BuiltIn
-        );
-        // openapi:无论内置 UA 在否,支持集恒三档,缺省恒网关默认
+        // Locked ⇒ 仅内置;有内置 UA 的 openapi ⇒ 四档;无内置 UA ⇒ 三档。
+        let locked = manifest(Some(builtin()), UserAgentPolicy::Locked { value: "x/1" });
+        assert_eq!(locked.supported_ua_strategies(), &[UaStrategy::BuiltIn]);
+        assert_eq!(locked.default_ua_strategy(), UaStrategy::BuiltIn);
         for pol in [UserAgentPolicy::Driver, UserAgentPolicy::Passthrough] {
-            for built in [Some(builtin()), None] {
-                let m = manifest(built, pol);
-                assert_eq!(
-                    m.supported_ua_strategies(),
-                    &[
-                        UaStrategy::Passthrough,
-                        UaStrategy::GatewayDefault,
-                        UaStrategy::Custom
-                    ],
-                    "openapi 支持集必须恰三档(policy={pol:?})"
-                );
+            let with = manifest(Some(builtin()), pol);
+            assert_eq!(
+                with.supported_ua_strategies(),
+                &[
+                    UaStrategy::GatewayDefault,
+                    UaStrategy::BuiltIn,
+                    UaStrategy::Custom,
+                    UaStrategy::Passthrough
+                ],
+                "openapi + builtin 支持集(policy={pol:?})"
+            );
+            let without = manifest(None, pol);
+            assert_eq!(
+                without.supported_ua_strategies(),
+                &[
+                    UaStrategy::GatewayDefault,
+                    UaStrategy::Custom,
+                    UaStrategy::Passthrough
+                ],
+                "openapi 无内置 UA 支持集(policy={pol:?})"
+            );
+            for m in [with, without] {
                 assert_eq!(
                     m.default_ua_strategy(),
                     UaStrategy::GatewayDefault,
-                    "openapi 缺省必须是 Hermes Core 网关 UA"
+                    "openapi 缺省必须是 Hermes-Core 网关 UA"
                 );
             }
         }
+    }
+
+    #[test]
+    fn ua_strategy_wire_values_round_trip() {
+        use crate::UaStrategy;
+        for value in ["built_in", "passthrough", "gateway_default", "custom"] {
+            assert_eq!(UaStrategy::parse(value).unwrap().as_str(), value);
+        }
+        assert_eq!(UaStrategy::parse("unknown"), None);
+    }
+
+    #[test]
+    fn instance_user_agent_resolver_is_the_single_source() {
+        use crate::{proxy, UaStrategy};
+        // Driver 策略：built_in 交 prepare 补内置；gateway 用 Hermes-Core；
+        // custom 用渠道值；passthrough 在非 Passthrough 驱动上不预填。
+        let m = manifest(Some(builtin()), UserAgentPolicy::Driver);
+        assert_eq!(
+            m.resolve_instance_user_agent(UaStrategy::BuiltIn, "channel/1", "client/1"),
+            ""
+        );
+        assert_eq!(
+            m.resolve_instance_user_agent(UaStrategy::GatewayDefault, "channel/1", "client/1"),
+            proxy::gateway_user_agent()
+        );
+        assert_eq!(
+            m.resolve_instance_user_agent(UaStrategy::Custom, "channel/1", "client/1"),
+            "channel/1"
+        );
+        assert_eq!(
+            m.resolve_instance_user_agent(UaStrategy::Passthrough, "channel/1", "client/1"),
+            ""
+        );
+        // Passthrough 驱动：只有该档预填客户端 UA。
+        let p = manifest(None, UserAgentPolicy::Passthrough);
+        assert_eq!(
+            p.resolve_instance_user_agent(UaStrategy::Passthrough, "", " client/1 "),
+            "client/1"
+        );
+        // Locked：built_in 由 prepare 恒覆写为锁定值；空锁显式回落网关 UA。
+        let l = manifest(
+            Some(builtin()),
+            UserAgentPolicy::Locked { value: "locked/1" },
+        );
+        let mut cred = ChannelCredential {
+            user_agent: l.resolve_instance_user_agent(UaStrategy::BuiltIn, "", ""),
+            ..Default::default()
+        };
+        l.prepare_credential(&mut cred);
+        assert_eq!(cred.user_agent, "locked/1");
+        let empty = manifest(None, UserAgentPolicy::Locked { value: "" });
+        let mut cred = ChannelCredential::default();
+        empty.prepare_credential(&mut cred);
+        assert_eq!(cred.user_agent, proxy::gateway_user_agent());
     }
 
     #[test]

@@ -62,7 +62,51 @@ pub enum FailureClass {
     UpstreamRejected,
 }
 
+/// WHO owns the failure. This is the single responsibility axis consumed by
+/// routing (rematch), settlement (charge / no charge) and the host ledger.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Responsibility {
+    /// The caller's request cannot succeed anywhere: context length, max
+    /// tokens, content policy, unsupported parameter/feature.
+    User,
+    /// The selected upstream leg/credential/account failed this attempt.
+    Upstream,
+    /// Gateway or driver built the request wrongly / cannot represent it.
+    Gateway,
+}
+
 impl FailureClass {
+    /// Stable responsibility of this class. The host must not re-derive it from
+    /// status ranges or error-code lists.
+    pub fn responsibility(self) -> Responsibility {
+        match self {
+            Self::InvalidPayload | Self::UnsupportedParam => Responsibility::User,
+            Self::BuildRequest | Self::Unsupported => Responsibility::Gateway,
+            _ => Responsibility::Upstream,
+        }
+    }
+
+    /// Host ledger domain (`client|driver|upstream`). Offer/routing/platform
+    /// domains are host-origin errors and never come from this classifier.
+    pub fn source(self) -> &'static str {
+        match self.responsibility() {
+            Responsibility::User => "client",
+            Responsibility::Gateway => "driver",
+            Responsibility::Upstream => "upstream",
+        }
+    }
+
+    /// Gateway-owned client status. Upstream status never leaks to the client.
+    pub fn client_status(self) -> u16 {
+        match self {
+            Self::InvalidPayload | Self::UnsupportedParam => 400,
+            Self::Parse | Self::EnvelopeUnrecognized | Self::Transport => 502,
+            Self::BuildRequest | Self::Unsupported => 502,
+            _ => 503,
+        }
+    }
+
     /// 稳定码后缀(落账行错误码列时的前缀词表;ASCII,零中文串外泄)。
     pub fn as_str(self) -> &'static str {
         match self {
@@ -85,26 +129,11 @@ impl FailureClass {
 
     /// 是否换下一条候选腿(路由判据;**不再等于「状态码是不是 5xx/429」**)。
     ///
-    /// `UpstreamRejected` **在此列**:业主令⑤「状态非 200 必须重新撮合」——
-    /// 未收录措辞不再是终结理由;MOSCOVIUM_V1 D3 起由核心
-    /// `routing::rematch::rematch_after` 单源裁决。
+    /// 2026-12-12 业主令②改判:**只有上游责任才重新撮合**。用户责任
+    /// (上下文/推理强度/参数不支持等)和网关责任(驱动构建失败/不支持)不会
+    /// 因为换一条腿而变好，必须终止并把可行动的结论交还客户端。
     pub fn advance(self) -> bool {
-        matches!(
-            self,
-            Self::Credential
-                | Self::Quota
-                | Self::Capacity
-                | Self::ModelUnavailable
-                | Self::UnsupportedParam
-                | Self::UpstreamServerError
-                | Self::Transport
-                | Self::Parse
-                | Self::BuildRequest
-                | Self::EnvelopeUnrecognized
-                | Self::Unsupported
-                | Self::Billing
-                | Self::UpstreamRejected
-        )
+        self.responsibility() == Responsibility::Upstream
     }
 
     /// 是否把该腿降级一段时间(失败域记忆;不变量 V144)。
@@ -331,6 +360,15 @@ const PARAM_HINTS: [&str; 3] = [
     "unsupported param",
     "invalid parameter",
 ];
+/// 请求体/字段缺失类措辞：上游偶尔先于网关 schema 校验返回 400。
+const INVALID_PAYLOAD_HINTS: [&str; 6] = [
+    "field required",
+    "is required",
+    "missing required",
+    "invalid request body",
+    "invalid json",
+    "malformed",
+];
 
 /// HTTP 状态类别覆盖全部有效状态码；非法值不伪归入服务端故障。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -400,6 +438,13 @@ pub fn http_status_policy(status: u16) -> Option<HttpStatusPolicy> {
     Some(policy)
 }
 
+impl HttpStatusPolicy {
+    /// 单一责任派生：状态码类别 → FailureClass → Responsibility。
+    pub fn responsibility(self) -> Responsibility {
+        self.failure_class.responsibility()
+    }
+}
+
 /// 分类单入口。`code` = 上游稳定码(可缺);`message` = 已解析出的错误文本。
 ///
 /// 序:**文本语义优先于状态码**(病灶正是「4xx 里装着容量事实」),但 429/5xx/402
@@ -429,6 +474,16 @@ pub fn client_signal(
     let c = code.unwrap_or_default().to_ascii_lowercase();
     let p = param.unwrap_or_default().to_ascii_lowercase();
     let m = message.to_ascii_lowercase();
+    // 2026-12-12 业主令②:推理强度/思考参数不支持 = 用户责任。结构化 param
+    // 优先；文本只认明确短语，避免把普通 "reasoning" 内容误判成参数错误。
+    if p.contains("reasoning")
+        || p == "thinking"
+        || m.contains("reasoning effort")
+        || m.contains("reasoning_effort")
+        || m.contains("thinking is not supported")
+    {
+        return Some(ClientSignal::UnsupportedFeature);
+    }
     if matches!(
         c.as_str(),
         "context_length_exceeded" | "context_length_exceeded_error" | "string_above_max_length"
@@ -483,6 +538,17 @@ impl ClientSignal {
 }
 
 pub fn classify(status: u16, code: Option<&str>, message: &str) -> FailureClass {
+    classify_full(status, code, None, message)
+}
+
+/// 唯一完整分类入口（含结构化 `param`）。宿主必须用本函数，不得在调用侧
+/// 再写一套状态码/文本判据。
+pub fn classify_full(
+    status: u16,
+    code: Option<&str>,
+    param: Option<&str>,
+    message: &str,
+) -> FailureClass {
     let lower = message.to_ascii_lowercase();
     let hay_code = code.unwrap_or_default();
     // 三协议解析器的单点归域(ERROR_CODE_ENVELOPE_UNRECOGNIZED)先于状态码:错误体
@@ -504,17 +570,36 @@ pub fn classify(status: u16, code: Option<&str>, message: &str) -> FailureClass 
             return policy.failure_class;
         }
     }
+    // 请求侧可自修事实先于通用文本:"reasoning_effort is not supported" 不能被
+    // MODEL_HINTS 的 "not supported" 吞成 ModelUnavailable。
+    if status == 413 {
+        return FailureClass::InvalidPayload;
+    }
+    if let Some(signal) = client_signal(status, code, param, message) {
+        return match signal {
+            ClientSignal::ContextLength | ClientSignal::ContentPolicy => {
+                FailureClass::InvalidPayload
+            }
+            ClientSignal::MaxTokens | ClientSignal::UnsupportedFeature => {
+                FailureClass::UnsupportedParam
+            }
+        };
+    }
+    if contains_any(&lower, &INVALID_PAYLOAD_HINTS) {
+        return FailureClass::InvalidPayload;
+    }
     if contains_any(&lower, &QUOTA_HINTS) {
         return FailureClass::Quota;
     }
     if contains_any(&lower, &CAPACITY_HINTS) {
         return FailureClass::Capacity;
     }
-    if contains_any(&lower, &MODEL_HINTS) {
-        return FailureClass::ModelUnavailable;
-    }
+    // 参数方言错误先于模型可用性:两者都可能含 "not supported"。
     if contains_any(&lower, &PARAM_HINTS) {
         return FailureClass::UnsupportedParam;
+    }
+    if contains_any(&lower, &MODEL_HINTS) {
+        return FailureClass::ModelUnavailable;
     }
     FailureClass::UpstreamRejected
 }
@@ -610,28 +695,98 @@ mod tests {
         }
     }
 
-    /// 参数方言差异:换腿但**不**降级(否则一次分歧放大成一段时间的整体不可用)。
+    /// 参数方言差异:2026-12-12 业主令②后 = 用户责任，不换腿、不降级。
     #[test]
-    fn cadium_unsupported_param_advances_without_cooling() {
+    fn cadium_unsupported_param_is_user_responsibility() {
         let c = classify(
             400,
             None,
             "Validation: Unsupported parameter(s): `enable_thinking`",
         );
         assert_eq!(c, FailureClass::UnsupportedParam);
-        assert!(c.advance());
+        assert_eq!(c.responsibility(), Responsibility::User);
+        assert_eq!(c.source(), "client");
+        assert_eq!(c.client_status(), 400);
+        assert!(!c.advance());
         assert!(!c.cool_down());
     }
 
-    /// 真实客户端错误不得被误判成容量(误判 = 无谓切腿 + 掩盖问题)。
-    /// UNBITRIUM D4:未收录措辞 = `UpstreamRejected`(advance = true,业主令⑤
-    /// 「非 200 一律重撮合」;不降级)。
+    /// 请求体/字段缺失 = 用户责任，不换腿。
     #[test]
-    fn cadium_client_errors_classify_without_cooling() {
+    fn invalid_payload_is_user_responsibility() {
         let c = classify(400, None, "messages: field required");
-        assert_eq!(c, FailureClass::UpstreamRejected);
-        assert!(c.advance());
+        assert_eq!(c, FailureClass::InvalidPayload);
+        assert_eq!(c.responsibility(), Responsibility::User);
+        assert_eq!(c.client_status(), 400);
+        assert!(!c.advance());
         assert!(!c.cool_down());
+    }
+
+    /// 上下文/输出超限、内容策略 = 用户责任；旧形态会换腿。
+    #[test]
+    fn context_and_content_are_user_responsibility() {
+        for (status, message) in [
+            (400, "This model's maximum context length is 128000 tokens"),
+            (400, "context length exceeded"),
+            (400, "The response was filtered due to content policy"),
+            (413, "payload too large"),
+        ] {
+            let c = classify(status, None, message);
+            assert_eq!(
+                c,
+                FailureClass::InvalidPayload,
+                "status={status} msg={message}"
+            );
+            assert!(!c.advance(), "status={status} msg={message}");
+            assert!(!c.cool_down(), "status={status} msg={message}");
+        }
+    }
+
+    /// reasoning effort / 功能不支持 = 用户责任；不得被 MODEL_HINTS 的
+    /// "not supported" 吞成 ModelUnavailable。
+    #[test]
+    fn reasoning_effort_is_user_responsibility() {
+        let c = classify_full(
+            400,
+            Some("unsupported_parameter"),
+            Some("reasoning_effort"),
+            "reasoning effort is not supported",
+        );
+        assert_eq!(c, FailureClass::UnsupportedParam);
+        assert!(!c.advance());
+        let text = classify(400, None, "reasoning effort is not supported");
+        assert_eq!(text, FailureClass::UnsupportedParam);
+        assert!(!text.advance());
+    }
+
+    /// 上游责任：凭据/配额/账单/服务端/传输仍换腿。
+    #[test]
+    fn upstream_responsibility_keeps_rematch() {
+        for (status, class) in [
+            (401, FailureClass::Credential),
+            (403, FailureClass::Credential),
+            (402, FailureClass::Billing),
+            (408, FailureClass::Transport),
+            (429, FailureClass::Quota),
+            (500, FailureClass::UpstreamServerError),
+            (503, FailureClass::UpstreamServerError),
+        ] {
+            let c = classify(status, None, "upstream failure");
+            assert_eq!(c, class, "status={status}");
+            assert_eq!(c.responsibility(), Responsibility::Upstream);
+            assert!(c.advance(), "status={status}");
+        }
+    }
+
+    /// 网关责任：驱动构建/不支持属于平台侧缺陷，不换腿。
+    #[test]
+    fn gateway_responsibility_does_not_rematch() {
+        for class in [FailureClass::BuildRequest, FailureClass::Unsupported] {
+            assert_eq!(class.responsibility(), Responsibility::Gateway);
+            assert_eq!(class.source(), "driver");
+            assert_eq!(class.client_status(), 502);
+            assert!(!class.advance());
+        }
     }
 
     // MOSCOVIUM_V1 D3 改判留痕:旧 `cadium_status_fallback_matches_legacy_rule`
