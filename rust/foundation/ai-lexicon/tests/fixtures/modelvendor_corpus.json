@@ -4014,6 +4014,18 @@
     {
       "id": "nvidia-mixtral-8x7b",
       "v": "mistral"
+    },
+    {
+      "id": "blian_deepseek_v4_flash",
+      "v": "deepseek"
+    },
+    {
+      "id": "blian_deepseek_v4_pro",
+      "v": "deepseek"
+    },
+    {
+      "id": "blian_qwen38_max",
+      "v": "qwen"
     }
   ]
 }

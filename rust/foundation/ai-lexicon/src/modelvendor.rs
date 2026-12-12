@@ -782,6 +782,8 @@ pub const fn vendor_pattern_rows() -> &'static [(Kind, &'static str, ModelVendor
 /// (`deepseek-`/`minimax-` 剥了会把 `deepseek-chat` 误作 `chat`);本表每条 = 「托管
 /// 方自己名字 + 被托管的原模型」形态,剥后剩余串是作者的模型 id。
 static AGGREGATOR_PREFIXES: &[&str] = &[
+    "blian-",
+    "blian_",
     "aihubmix-",
     "aihub-",
     "ahm-",
