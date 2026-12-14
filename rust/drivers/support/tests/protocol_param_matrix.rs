@@ -159,12 +159,14 @@ fn anthropic_thinking_budget_ge_max_rejects() {
     unsupported(anthropic_body(&r), "budget_tokens");
 }
 
-/// Anthropic max_tokens 缺失：契约必填 ⇒ 显式拒绝（禁造默认 4096）。
+/// Anthropic max_tokens 缺失：OpenAI 入口可选、Anthropic 必填 ⇒ 转换层按
+/// `max_tokens_convergence` 声明补同源默认（经 chat 入口的客户端不感知）。
 #[test]
-fn anthropic_missing_max_tokens_rejects() {
+fn anthropic_missing_max_tokens_falls_back_to_declared_default() {
     let mut r = base();
     r.max_tokens = None;
-    unsupported(anthropic_body(&r), "max_tokens");
+    let a = anthropic_body(&r).unwrap();
+    assert_eq!(a["max_tokens"], 4096, "缺省必须收敛到声明默认 4096");
 }
 
 /// system 块 cache_control：结构化路径压平为字符串会丢 ⇒ 保留块数组形态。

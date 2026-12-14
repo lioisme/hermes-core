@@ -457,14 +457,14 @@ pub fn build_anthropic_body(req: &UnifiedRequest, stream: bool) -> Result<Value,
             "frequency_penalty has no anthropic-messages equivalent".into(),
         ));
     }
-    // T11:max_tokens 是 Anthropic 契约必填(ingress decode 同律拒绝缺失);
-    // 结构化路径缺失 ⇒ 显式拒绝,禁造 DEFAULT_MAX_TOKENS 默认值静默上行。
-    // (网关侧经 max_tokens_convergence 声明在调用前收敛并记台账,见文末声明位。)
-    let max_tokens = req.max_tokens.filter(|v| *v > 0).ok_or_else(|| {
-        DriverError::Unsupported(
-            "max_tokens is required by anthropic-messages and cannot be invented".into(),
-        )
-    })?;
+    // max_tokens 是 Anthropic 契约必填;OpenAI 兼容入口把它列为可选。跨协议
+    // 适配必须补值(与 `max_tokens_convergence` 声明同源同一常量),否则
+    // 「经 chat 入口调 Anthropic 模型」在客户端未传 max_tokens 时整体失败。
+    // 同协议直传不经过本条(原生信封直通)。
+    let max_tokens = req
+        .max_tokens
+        .filter(|v| *v > 0)
+        .unwrap_or(DEFAULT_MAX_TOKENS);
     // T11:system 块的 cache_control 不得压平丢失 —— 任一块带 cache_control
     // ⇒ 整体保留 Anthropic 块数组形态;全块纯文本无 cache_control 才压平为字符串。
     let mut system_blocks: Vec<Value> = Vec::new();
