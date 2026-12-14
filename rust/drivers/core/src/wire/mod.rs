@@ -641,6 +641,10 @@ pub fn estimated_completion_tokens(chars: usize) -> u32 {
     (chars / 4) as u32
 }
 
+/// T11 上限明示（协议固有行为，不改实现）：档位量化是粗粒度映射——
+/// `xhigh|max` 的预算域上限为 32768，但转 OpenAI 档位名时钳为 `high`
+/// （见 [`normalize_reasoning_effort`]）；数值预算跨方言时按阈值降档
+/// （见 [`reasoning_effort_from_budget`]），精确预算不跨 OpenAI wire 保真。
 /// UNBITRIUM_V1 D3:档位 → 思考预算(Anthropic/Gemini 数值域)。
 ///
 /// 输入可以是 OpenAI 档位名或**数值预算串**(Anthropic ingress 把

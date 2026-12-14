@@ -772,9 +772,27 @@ pub fn build_gemini_body(req: &UnifiedRequest) -> Result<Value, DriverError> {
             "prediction has no gemini equivalent".into(),
         ));
     }
-    // service_tier/user/metadata/store/logit_bias:目标方言无位,按 D6 登记后
-    // 诚实丢弃(不发明);用例 `logprobs_map_to_gemini_and_semantic_fields_reject`
-    // 锁定放行语义,公开矩阵登记该损失面。
+    // T11:metadata 在 generateContent 无任意键位。user_id 是身份提示
+    // (D6 登记丢弃,与 store 同纪律);其余键可能携带语义 ⇒ 显式拒绝。
+    if let Some(md) = req.metadata.as_ref().and_then(Value::as_object) {
+        if md.keys().any(|k| k != "user_id") {
+            return Err(DriverError::Unsupported(
+                "metadata keys other than user_id have no gemini equivalent".into(),
+            ));
+        }
+        // user_id-only:身份提示,无上游位 ⇒ 登记丢弃(本 crate 无 tracing 依赖,注释留痕)。
+        let _ = md;
+    } else if req.metadata.is_some() {
+        return Err(DriverError::Unsupported(
+            "non-object metadata has no gemini equivalent".into(),
+        ));
+    }
+    // T11:store/logit_bias/service_tier 在 generateContent 无位,D6 登记丢弃(非语义提示)。
+    let _ = (
+        req.store,
+        req.logit_bias.as_ref(),
+        req.service_tier.as_deref(),
+    );
     if !gc.is_empty() {
         body["generationConfig"] = Value::Object(gc);
     }
@@ -934,7 +952,12 @@ pub fn parse_gemini_response(v: &Value) -> Result<UnifiedResponse, DriverError> 
             .unwrap_or(0) as u32,
         cache_write_tokens: 0,
         cache_write_1h_tokens: 0,
-        reasoning_tokens: 0,
+        // T11:Gemini usageMetadata.thoughtsTokenCount = 思考 tokens(2.5 系官方字段);
+        // 缺失 ⇒ 0(该上游不报,不猜)。恒 0 的旧硬编码在此退役。
+        reasoning_tokens: usage
+            .get("thoughtsTokenCount")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as u32,
         finish_reason: Some(
             candidate
                 .get("finishReason")

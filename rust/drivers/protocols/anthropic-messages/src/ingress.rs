@@ -184,11 +184,21 @@ fn normalize_anthropic_tool_choice(raw: Option<&Value>) -> Option<Value> {
 }
 
 /// canonical chat.completion 信封 → Anthropic Messages 方言响应(出口渲染)。
-pub fn encode_anthropic_response(envelope: &Value, model: &str) -> Value {
-    let choice = envelope
-        .get("choices")
-        .and_then(Value::as_array)
-        .and_then(|c| c.first());
+///
+/// T11:Anthropic 无多候选形态;信封 choices>1(n>1 上游应答)⇒ 显式拒绝,
+/// 禁只取 choices[0] 静默丢其余候选(请求侧 n>1 已在 build 层拒绝,此处为
+/// 防御上游自报多候选的第二道闸)。单 choice 形态逐字不变。
+pub fn encode_anthropic_response(envelope: &Value, model: &str) -> Result<Value, DriverError> {
+    let choices = envelope.get("choices").and_then(Value::as_array);
+    if let Some(c) = choices {
+        if c.len() > 1 {
+            return Err(DriverError::Unsupported(format!(
+                "anthropic-messages cannot represent {} choices; merge or retry with n=1",
+                c.len()
+            )));
+        }
+    }
+    let choice = choices.and_then(|c| c.first());
     let message = choice
         .and_then(|c| c.get("message"))
         .cloned()
@@ -248,7 +258,7 @@ pub fn encode_anthropic_response(envelope: &Value, model: &str) -> Value {
         .and_then(Value::as_u64)
         .unwrap_or(0);
     let fresh = prompt.saturating_sub(cached).saturating_sub(cache_write);
-    json!({
+    Ok(json!({
         "id": envelope.get("id").cloned().unwrap_or(json!("msg-hermes-core")),
         "type": "message",
         "role": "assistant",
@@ -262,7 +272,7 @@ pub fn encode_anthropic_response(envelope: &Value, model: &str) -> Value {
             "cache_read_input_tokens": cached,
             "cache_creation_input_tokens": cache_write,
         },
-    })
+    }))
 }
 
 /// Anthropic 方言错误信封(入口层错误必须以 Anthropic 形态返回)。
@@ -641,7 +651,7 @@ mod ingress_tests {
         let env = json!({"id": "cmpl-1", "choices": [{"message": {"role": "assistant", "content": "hi"},
                                                        "finish_reason": "stop"}],
                           "usage": {"prompt_tokens": 3, "completion_tokens": 2}});
-        let out = encode_anthropic_response(&env, "my-gpt");
+        let out = encode_anthropic_response(&env, "my-gpt").unwrap();
         assert_eq!(out["type"], "message");
         assert_eq!(out["content"][0]["text"], "hi");
         assert_eq!(out["stop_reason"], "end_turn");
@@ -676,7 +686,7 @@ mod ingress_tests {
             "usage": {"prompt_tokens": 100, "completion_tokens": 20,
                       "prompt_tokens_details": {"cached_tokens": 30, "cache_write_tokens": 10}}
         });
-        let out = encode_anthropic_response(&env, "m");
+        let out = encode_anthropic_response(&env, "m").unwrap();
         let blocks = out["content"].as_array().unwrap();
         assert_eq!(blocks[0]["type"], "text");
         assert_eq!(blocks[1]["type"], "thinking");

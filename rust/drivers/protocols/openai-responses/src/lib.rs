@@ -632,6 +632,23 @@ pub fn build_responses_body(req: &UnifiedRequest, stream: bool) -> Result<Value,
             "n>1 has no openai-responses equivalent".into(),
         ));
     }
+    // T11:Responses wire 无 seed/penalties 字段 ⇒ 显式拒绝(与 logit_bias 同纪律);
+    // 其余 D6 登记丢弃项(stop/stream_options/modalities 非 audio)保持登记丢弃。
+    if req.seed.is_some() {
+        return Err(DriverError::Unsupported(
+            "seed has no openai-responses equivalent".into(),
+        ));
+    }
+    if req.presence_penalty.is_some() {
+        return Err(DriverError::Unsupported(
+            "presence_penalty has no openai-responses equivalent".into(),
+        ));
+    }
+    if req.frequency_penalty.is_some() {
+        return Err(DriverError::Unsupported(
+            "frequency_penalty has no openai-responses equivalent".into(),
+        ));
+    }
     if req.logit_bias.is_some()
         || req.logprobs == Some(true)
         || req.top_logprobs.is_some()
@@ -1751,26 +1768,16 @@ mod tests {
             model: "gpt-5".into(),
             messages: vec![msg(Role::User, json!("hi"))],
             stop: Some(json!(["END"])),
-            presence_penalty: Some(0.1),
-            frequency_penalty: Some(0.2),
-            seed: Some(42),
             stream_options: Some(json!({"include_usage": true})),
             modalities: Some(vec!["text".into()]),
             ..Default::default()
         };
         let body = build_responses_body(&req, false).unwrap();
-        for key in [
-            "stop",
-            "presence_penalty",
-            "frequency_penalty",
-            "seed",
-            "stream_options",
-            "modalities",
-        ] {
+        for key in ["stop", "stream_options", "modalities"] {
             assert!(body.get(key).is_none(), "D6 参数 `{key}` 不得发送");
         }
         // 语义字段:目标方言无位 ⇒ 显式拒绝,不静默丢。
-        let cases: [(&str, fn(&mut UnifiedRequest)); 5] = [
+        let cases: [(&str, fn(&mut UnifiedRequest)); 8] = [
             ("n", |r| r.n = Some(2)),
             ("logit_bias", |r| {
                 r.logit_bias = Some(json!({"50256": -100}))
@@ -1778,6 +1785,10 @@ mod tests {
             ("logprobs", |r| r.logprobs = Some(true)),
             ("top_logprobs", |r| r.top_logprobs = Some(5)),
             ("audio", |r| r.audio = Some(json!({"voice": "alloy"}))),
+            // T11:seed/penalties 在 Responses 无 wire 字段 ⇒ 显式拒绝。
+            ("seed", |r| r.seed = Some(42)),
+            ("presence_penalty", |r| r.presence_penalty = Some(0.1)),
+            ("frequency_penalty", |r| r.frequency_penalty = Some(0.2)),
         ];
         for (name, set) in cases {
             set(&mut req);

@@ -149,6 +149,10 @@ pub fn strip_thinking_signatures(value: &mut Value) -> usize {
     removed
 }
 
+/// T11 上限明示（协议固有整流，不改实现）：上游拒绝过小预算/总量后，
+/// 本函数把 `budget_tokens` 抬至 32000、`max_tokens` 抬至 64000——即
+/// 客户端声明的低上限会被静默抬高到该天花板；`adaptive` 不动。
+/// 调用时机在上游报错后的重试链，台账以决策项留痕（网关侧）。
 /// 思考预算整流(Anthropic `budget_tokens` 与 `max_tokens` 的最低约束)。
 ///
 /// 上游拒绝 `budget_tokens < 1024` 或 `max_tokens < budget + 1` 时:把

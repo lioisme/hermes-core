@@ -440,25 +440,49 @@ pub fn build_anthropic_body(req: &UnifiedRequest, stream: bool) -> Result<Value,
             "n>1/logprobs/logit_bias have no anthropic-messages equivalent".into(),
         ));
     }
-    // 非语义采样提示(seed/penalties):目标无位,登记后诚实丢弃(不发明)。
-    if req.seed.is_some() || req.presence_penalty.is_some() || req.frequency_penalty.is_some() {
-        tracing::debug!(
-            seed = req.seed.is_some(),
-            presence_penalty = req.presence_penalty.is_some(),
-            frequency_penalty = req.frequency_penalty.is_some(),
-            "anthropic-messages: sampling hints dropped (no target slot)"
-        );
+    // T11:seed/penalties 在 Anthropic wire 无对应字段 ⇒ 显式拒绝(禁 debug 静默丢);
+    // 客户端依赖确定性/惩罚语义时必须知道目标方言承载不了。
+    if req.seed.is_some() {
+        return Err(DriverError::Unsupported(
+            "seed has no anthropic-messages equivalent".into(),
+        ));
     }
-    let mut system_parts: Vec<String> = Vec::new();
+    if req.presence_penalty.is_some() {
+        return Err(DriverError::Unsupported(
+            "presence_penalty has no anthropic-messages equivalent".into(),
+        ));
+    }
+    if req.frequency_penalty.is_some() {
+        return Err(DriverError::Unsupported(
+            "frequency_penalty has no anthropic-messages equivalent".into(),
+        ));
+    }
+    // T11:max_tokens 是 Anthropic 契约必填(ingress decode 同律拒绝缺失);
+    // 结构化路径缺失 ⇒ 显式拒绝,禁造 DEFAULT_MAX_TOKENS 默认值静默上行。
+    // (网关侧经 max_tokens_convergence 声明在调用前收敛并记台账,见文末声明位。)
+    let max_tokens = req.max_tokens.filter(|v| *v > 0).ok_or_else(|| {
+        DriverError::Unsupported(
+            "max_tokens is required by anthropic-messages and cannot be invented".into(),
+        )
+    })?;
+    // T11:system 块的 cache_control 不得压平丢失 —— 任一块带 cache_control
+    // ⇒ 整体保留 Anthropic 块数组形态;全块纯文本无 cache_control 才压平为字符串。
+    let mut system_blocks: Vec<Value> = Vec::new();
+    let mut system_texts: Vec<String> = Vec::new();
+    let mut system_has_cache_control = false;
     let mut messages: Vec<Value> = Vec::new();
 
     for m in &req.messages {
         match m.role {
             Role::System | Role::Developer => {
                 for block in anthropic_blocks_from_content(m.content.as_ref())? {
-                    if let Some(text) = block.get("text").and_then(Value::as_str) {
-                        system_parts.push(text.to_string());
+                    if block.get("cache_control").is_some() {
+                        system_has_cache_control = true;
                     }
+                    if let Some(text) = block.get("text").and_then(Value::as_str) {
+                        system_texts.push(text.to_string());
+                    }
+                    system_blocks.push(block);
                 }
             }
             Role::Assistant => {
@@ -555,10 +579,12 @@ pub fn build_anthropic_body(req: &UnifiedRequest, stream: bool) -> Result<Value,
     let mut body = json!({
         "model": req.model,
         "messages": messages,
-        "max_tokens": req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS),
+        "max_tokens": max_tokens,
     });
-    if !system_parts.is_empty() {
-        body["system"] = json!(system_parts.join("\n\n"));
+    if system_has_cache_control {
+        body["system"] = Value::Array(system_blocks);
+    } else if !system_texts.is_empty() {
+        body["system"] = json!(system_texts.join("\n\n"));
     }
     if let Some(t) = req.temperature {
         body["temperature"] = json!(t);
@@ -652,13 +678,16 @@ pub fn build_anthropic_body(req: &UnifiedRequest, stream: bool) -> Result<Value,
         hermes_core_drivers::wire::reasoning_budget_of(req)
     };
     match budget {
-        Some(b) if b < req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS) => {
+        Some(b) if b < max_tokens => {
             body["thinking"] = json!({"type": "enabled", "budget_tokens": b});
-            // 上游约束:thinking 启用时 temperature 仅接受 1;一律省略
             body.as_object_mut().unwrap().remove("temperature");
         }
         Some(b) => {
-            tracing::debug!(budget = b, "thinking budget >= max_tokens; dropped (D6)");
+            // T11:budget >= max_tokens 时上游拒收整请求;丢思考=静默降级 ⇒ 显式拒绝,
+            // 由调用方调大 max_tokens 或改档位后重试(rectify 在上游错误后另行抬升)。
+            return Err(DriverError::Unsupported(format!(
+                "thinking budget_tokens {b} must be < max_tokens {max_tokens} for anthropic-messages"
+            )));
         }
         None => {
             if req.reasoning_effort.is_some() || req.reasoning_budget_tokens.is_some() {
@@ -2084,10 +2113,12 @@ mod tests {
         // thinking 启用时 temperature 必须省略(上游约束)
         assert!(body.get("temperature").is_none());
 
-        // 预算 >= max_tokens 时不启用 thinking
+        // T11:预算 >= max_tokens ⇒ 显式拒绝(禁丢整段思考静默降级)。
         r.max_tokens = Some(128);
-        let body = build_anthropic_body(&r, false).unwrap();
-        assert!(body.get("thinking").is_none());
+        assert!(matches!(
+            build_anthropic_body(&r, false),
+            Err(DriverError::Unsupported(_))
+        ));
     }
 
     #[test]
@@ -2178,10 +2209,25 @@ mod tests {
             build_anthropic_body(&r, false),
             Err(DriverError::Unsupported(_))
         ));
-        // seed/penalties 属非语义提示:登记后放行,不因此失败。
+        // T11:seed/penalties 在 Anthropic 无 wire 字段 ⇒ 显式拒绝(禁静默丢)。
         r.logit_bias = None;
         r.seed = Some(7);
-        assert!(build_anthropic_body(&r, false).is_ok());
+        assert!(matches!(
+            build_anthropic_body(&r, false),
+            Err(DriverError::Unsupported(_))
+        ));
+        r.seed = None;
+        r.presence_penalty = Some(0.1);
+        assert!(matches!(
+            build_anthropic_body(&r, false),
+            Err(DriverError::Unsupported(_))
+        ));
+        r.presence_penalty = None;
+        r.max_tokens = None;
+        assert!(matches!(
+            build_anthropic_body(&r, false),
+            Err(DriverError::Unsupported(_))
+        ));
     }
 
     #[test]
