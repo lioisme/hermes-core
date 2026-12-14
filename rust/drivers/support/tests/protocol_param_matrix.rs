@@ -280,18 +280,18 @@ fn responses_store_explicit_value_honored() {
     assert_eq!(responses_body(&r).unwrap()["store"], true);
 }
 
-/// Gemini metadata：user_id-only 登记丢弃放行；任意其它键显式拒绝。
-/// store 是非语义提示（D6 登记丢弃），在矩阵中锁定「不发送、不失败」。
+/// Gemini metadata：客户端追踪标签，无官方位 ⇒ 任意键按 D6 登记丢弃，不拒绝
+/// 整请求（拒绝会让带 trace 标签的 OpenAI 客户端整体不可用）。store 同理。
 #[test]
-fn gemini_metadata_user_id_only() {
+fn gemini_metadata_any_keys_dropped_not_rejected() {
     let mut r = base();
     r.store = Some(true);
     let g = gemini_body(&r).unwrap();
     assert!(g.get("store").is_none());
-    r.metadata = Some(json!({"user_id": "u-1"}));
-    assert!(gemini_body(&r).is_ok());
-    r.metadata = Some(json!({"k": "v"}));
-    unsupported(gemini_body(&r), "metadata");
+    r.metadata = Some(json!({"user_id": "u-1", "trace": "abc"}));
+    let g = gemini_body(&r).unwrap();
+    assert!(g.get("metadata").is_none(), "gemini 无 metadata 位，须丢弃");
+    assert!(g.get("trace").is_none(), "禁止把外来键摊平进请求体");
 }
 
 /// 思考档位量化（协议固有，不改实现，仅锁定）：xhigh/max→high（整型 32768 预算阈值）。

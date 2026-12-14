@@ -772,21 +772,11 @@ pub fn build_gemini_body(req: &UnifiedRequest) -> Result<Value, DriverError> {
             "prediction has no gemini equivalent".into(),
         ));
     }
-    // T11:metadata 在 generateContent 无任意键位。user_id 是身份提示
-    // (D6 登记丢弃,与 store 同纪律);其余键可能携带语义 ⇒ 显式拒绝。
-    if let Some(md) = req.metadata.as_ref().and_then(Value::as_object) {
-        if md.keys().any(|k| k != "user_id") {
-            return Err(DriverError::Unsupported(
-                "metadata keys other than user_id have no gemini equivalent".into(),
-            ));
-        }
-        // user_id-only:身份提示,无上游位 ⇒ 登记丢弃(本 crate 无 tracing 依赖,注释留痕)。
-        let _ = md;
-    } else if req.metadata.is_some() {
-        return Err(DriverError::Unsupported(
-            "non-object metadata has no gemini equivalent".into(),
-        ));
-    }
+    // T11:metadata 在 generateContent 无任意键位。metadata 是客户端追踪标签
+    // (≠ 结果语义参数):按 D6 登记丢弃,拒绝整请求会让带 trace 标签的
+    // OpenAI 客户端整体不可用(与 max_tokens 缺省收敛同一裁定)。
+    // 非对象形态同理登记丢弃(本 crate 无 tracing 依赖,注释留痕)。
+    let _ = req.metadata;
     // T11:store/logit_bias/service_tier 在 generateContent 无位,D6 登记丢弃(非语义提示)。
     let _ = (
         req.store,
