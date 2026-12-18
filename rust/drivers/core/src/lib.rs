@@ -1085,7 +1085,9 @@ impl ClientEnvelope {
 
     /// O-50:系统提示词模板渲染。槽位闭集 = `{{DATE}}`/`{{PLATFORM}}`/
     /// `{{MODEL_NAME}}`/`{{MODEL_ID}}`;未声明槽位原样保留(防误吞字面量)。
-    fn render_system_prompt(tpl: &str, model: &str) -> String {
+    /// 公开给驱动做「官方提示词前置 + 客户端提示词保留」的语义桥接:
+    /// 通用渲染单源留在 core,厂商提示词仍住各自驱动。
+    pub fn render_system_prompt(tpl: &str, model: &str) -> String {
         // R13 时间单源(AURUM_V1 D12):后端 UTC 单口径 —— 槽位值与 CLI 的本机
         // 日期可能差一天(机器异构代真残差,与 cwd 同律;上游按形状接受)。
         // TG05/D1:取时钟恒走全程序唯一取时钟点(shared::time);渲染格式 = 槽位契约字面量
@@ -3916,6 +3918,12 @@ pub struct TransportProfile {
     /// WO-156 D8:该驱动的出站 TLS 是否可关闭证书校验(默认 true)。
     /// 自管 TLS 的旁路(如本地 TLS 代理)声明 false ⇒ 实例开关置灰并拒写。
     pub tls_verify_supported: bool,
+    /// T3(2026-12-18):驱动自建出站传输(自管 TLS/socket 服务端)的**声明位**。
+    /// 宿主仍只注入标准 client;该位不驱动宿主行为,供驱动仓边界门禁区分
+    /// 「声明过的传输实现」与「绕过装配层偷偷自建」。缺省 false ⇒ 驱动源码
+    /// 禁 `SslConnector`/`TcpListener` 等自建传输符号。
+    #[serde(skip)]
+    pub custom_egress: bool,
 }
 
 impl Default for TransportProfile {
@@ -3923,6 +3931,7 @@ impl Default for TransportProfile {
         Self {
             http1_only: false,
             tls_verify_supported: true,
+            custom_egress: false,
         }
     }
 }

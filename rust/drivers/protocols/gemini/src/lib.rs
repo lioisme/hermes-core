@@ -26,13 +26,8 @@
 //! 透传给上游(V9 能力无关:网关不判定上游支持什么,上游拒绝即错误透传)。
 
 pub mod ingress;
-pub mod internal;
 
 pub use ingress::{
     build_gemini_body, decode_gemini_request, encode_gemini_response, gemini_finish_reason,
     parse_gemini_response, GeminiEgressTranslator,
-};
-pub use internal::{
-    build_gemini_internal_body, sort_json_keys, unwrap_internal_frame, unwrap_internal_response,
-    GeminiInternalParams, GeminiInternalStream,
 };

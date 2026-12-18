@@ -27,7 +27,7 @@ os caminhos de importação suportados e os limites de compatibilidade.
 | `hermes-core-protocol-openai-completions` | Adaptador OpenAI Chat Completions |
 | `hermes-core-protocol-openai-responses` | Adaptador OpenAI Responses e conversão de entrada |
 | `hermes-core-protocol-anthropic-messages` | Adaptador Anthropic Messages e conversão de entrada |
-| `hermes-core-protocol-gemini` | Conversão wire pública e interna do Gemini |
+| `hermes-core-protocol-gemini` | Conversão pública `generateContent` do Gemini |
 | `hermes-core-driver-support` | Scaffolding reutilizável de fornecedores, autorização e consulta de saldo upstream |
 | `hermes-core-kit` | Fachada de reexportação; sem orquestração adicional |
 

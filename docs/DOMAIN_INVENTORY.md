@@ -129,9 +129,8 @@ In-memory credentials and upstream authorization/balance protocols are necessary
 | Responses `ingress` | `decode_responses_request`, `encode_responses_response`, `ResponsesEgressTranslator` |
 | `hermes-core-protocol-anthropic-messages`, root | `AnthropicDriver`, auth selection, endpoint/body construction, response parsing, `AnthropicSseTranslator`, message helper |
 | Anthropic `ingress` | Request decoding, response/error encoding and `AnthropicEgressTranslator` |
-| `hermes-core-protocol-gemini`, root | Reexports public/internal conversion helpers |
+| `hermes-core-protocol-gemini`, root | Reexports the public `generateContent` conversion helpers |
 | Gemini `ingress` | Request decoding, body construction, response parsing/encoding, finish-reason mapping and `GeminiEgressTranslator` |
-| Gemini `internal` | `GeminiInternalParams`, deterministic JSON-key sorting, internal body/envelope conversion and `GeminiInternalStream` usage/finalization |
 
 The implementations cover their declared features. This inventory does not promise universal conversion of private extensions or support for every multimodal operation.
 

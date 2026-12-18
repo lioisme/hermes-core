@@ -27,7 +27,7 @@ import paths and compatibility limits.
 | `hermes-core-protocol-openai-completions` | OpenAI Chat Completions adapter |
 | `hermes-core-protocol-openai-responses` | OpenAI Responses adapter and ingress conversion |
 | `hermes-core-protocol-anthropic-messages` | Anthropic Messages adapter and ingress conversion |
-| `hermes-core-protocol-gemini` | Gemini public and internal wire conversion |
+| `hermes-core-protocol-gemini` | Gemini public `generateContent` conversion |
 | `hermes-core-driver-support` | Reusable vendor scaffolding, upstream authorization and upstream balance queries |
 | `hermes-core-kit` | Re-export facade over the capability crates; no additional orchestration |
 

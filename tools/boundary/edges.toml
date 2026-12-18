@@ -36,7 +36,6 @@ edges = [
     "protocol-anthropic-messages > drivers",
     "protocol-anthropic-messages > primitives",
     "protocol-gemini > drivers",
-    "protocol-gemini > primitives",
     "driver-support > drivers",
     "driver-support > primitives",
     "driver-support > protocol-openai-completions",

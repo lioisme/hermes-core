@@ -25,7 +25,7 @@ AI / 토큰 게이트웨이용 재사용 Rust 인프라. 라우팅 알고리즘,
 | `hermes-core-protocol-openai-completions` | OpenAI Chat Completions 어댑터 |
 | `hermes-core-protocol-openai-responses` | OpenAI Responses 어댑터와 입구 변환 |
 | `hermes-core-protocol-anthropic-messages` | Anthropic Messages 어댑터와 입구 변환 |
-| `hermes-core-protocol-gemini` | Gemini 공개/내부 wire 변환 |
+| `hermes-core-protocol-gemini` | Gemini 공개 `generateContent` 변환 |
 | `hermes-core-driver-support` | 재사용 벤더 스캐폴딩, 상류 인증, 상류 잔액 조회 |
 | `hermes-core-kit` | 기능 crate 재노출 파사드. 추가 오케스트레이션 없음 |
 

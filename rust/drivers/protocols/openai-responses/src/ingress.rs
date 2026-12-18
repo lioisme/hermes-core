@@ -172,25 +172,62 @@ pub fn decode_responses_request(v: &Value) -> Result<UnifiedRequest, DriverError
 /// - 服务器工具(非 function)→ 原样保留(目标方言负责映射/拒绝,禁静默丢)。
 fn normalize_responses_tools(raw: Option<&Value>) -> Option<Vec<Value>> {
     let arr = raw.and_then(Value::as_array)?;
-    let out: Vec<Value> = arr
-        .iter()
-        .map(|t| {
-            if t.get("type").and_then(Value::as_str) != Some("function") {
-                return t.clone();
-            }
-            if let Some(f) = t.get("function") {
-                return json!({"type": "function", "function": f.clone()});
-            }
-            let mut f = json!({"name": t.get("name").cloned().unwrap_or(Value::Null)});
-            for k in ["description", "parameters", "strict"] {
-                if let Some(v) = t.get(k) {
-                    f[k] = v.clone();
-                }
-            }
-            json!({"type": "function", "function": f})
-        })
-        .collect();
+    let mut out: Vec<Value> = Vec::with_capacity(arr.len());
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for t in arr {
+        normalize_one_tool(t, &mut out, &mut seen, 0);
+    }
     (!out.is_empty()).then_some(out)
+}
+
+/// Codex Responses 的 `namespace` 是**容器**（内含可调用的 function 子工具），
+/// 不是上游可执行工具。Chat 方言没有命名空间位；扁平化子工具既保住 Codex 的
+/// 工具面（subagent/goals/user-input），又避免 `validate_tools` 把 `namespace`
+/// 判成无对应 server tool 而 502。深度上限防自引用载荷。
+fn normalize_one_tool(
+    t: &Value,
+    out: &mut Vec<Value>,
+    seen: &mut std::collections::HashSet<String>,
+    depth: usize,
+) {
+    if depth > 4 {
+        return;
+    }
+    if t.get("type").and_then(Value::as_str) == Some("namespace") {
+        if let Some(children) = t.get("tools").and_then(Value::as_array) {
+            for child in children {
+                normalize_one_tool(child, out, seen, depth + 1);
+            }
+        }
+        return;
+    }
+    if t.get("type").and_then(Value::as_str) != Some("function") {
+        out.push(t.clone());
+        return;
+    }
+    if let Some(f) = t.get("function") {
+        return push_fn(out, seen, f.clone());
+    }
+    let mut f = json!({"name": t.get("name").cloned().unwrap_or(Value::Null)});
+    for k in ["description", "parameters", "strict"] {
+        if let Some(v) = t.get(k) {
+            f[k] = v.clone();
+        }
+    }
+    push_fn(out, seen, f);
+}
+
+fn push_fn(out: &mut Vec<Value>, seen: &mut std::collections::HashSet<String>, f: Value) {
+    // 同名函数只保留第一份（命名空间展开可能跨容器重名；Chat 要求全局唯一）。
+    let name = f
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    if !name.is_empty() && !seen.insert(name) {
+        return;
+    }
+    out.push(json!({"type": "function", "function": f}));
 }
 
 /// Responses `tool_choice` → canonical(Chat)形。
@@ -688,6 +725,38 @@ mod ingress_tests {
         assert_eq!(req.model, "my-gpt");
         assert!(req.stream);
         assert_eq!(req.messages.len(), 1);
+    }
+
+    #[test]
+    fn decode_responses_flattens_namespace_tools() {
+        let v = json!({
+            "model": "m",
+            "input": "hi",
+            "tools": [
+                {"type": "function", "name": "exec_command", "parameters": {"type": "object"}},
+                {"type": "namespace", "name": "goals", "tools": [
+                    {"type": "function", "name": "create_goal", "description": "g",
+                     "parameters": {"type": "object"}},
+                    {"type": "namespace", "name": "nested", "tools": [
+                        {"type": "function", "name": "nested_fn", "parameters": {"type": "object"}}
+                    ]}
+                ]},
+                {"type": "web_search"}
+            ]
+        });
+        let req = decode_responses_request(&v).unwrap();
+        let tools = req.tools.as_ref().expect("tools");
+        let names: Vec<&str> = tools
+            .iter()
+            .filter_map(|t| t.pointer("/function/name").and_then(Value::as_str))
+            .collect();
+        assert_eq!(names, vec!["exec_command", "create_goal", "nested_fn"]);
+        assert!(tools.iter().any(|t| t["type"] == "web_search"));
+        hermes_core_drivers::wire::compat::validate_tools(
+            &req,
+            hermes_core_drivers::Protocol::OpenAiCompletions,
+        )
+        .expect("namespace flatten must pass chat validation");
     }
 
     #[test]

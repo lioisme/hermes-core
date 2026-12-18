@@ -25,7 +25,7 @@ AI / トークンゲートウェイ向けの再利用可能な Rust 基盤。ル
 | `hermes-core-protocol-openai-completions` | OpenAI Chat Completions アダプター |
 | `hermes-core-protocol-openai-responses` | OpenAI Responses アダプターと入口変換 |
 | `hermes-core-protocol-anthropic-messages` | Anthropic Messages アダプターと入口変換 |
-| `hermes-core-protocol-gemini` | Gemini の公開/内部 wire 変換 |
+| `hermes-core-protocol-gemini` | Gemini 公開 `generateContent` 変換 |
 | `hermes-core-driver-support` | 再利用可能なベンダー足場、上流認可、上流残高照会 |
 | `hermes-core-kit` | 機能 crate の再エクスポートファサード。追加の編成なし |
 

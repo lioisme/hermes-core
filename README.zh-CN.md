@@ -24,7 +24,7 @@
 | `hermes-core-protocol-openai-completions` | OpenAI Chat Completions 适配器 |
 | `hermes-core-protocol-openai-responses` | OpenAI Responses 适配器与入口转换 |
 | `hermes-core-protocol-anthropic-messages` | Anthropic Messages 适配器与入口转换 |
-| `hermes-core-protocol-gemini` | Gemini 公共与内部 wire 转换 |
+| `hermes-core-protocol-gemini` | Gemini 公开 `generateContent` 转换 |
 | `hermes-core-driver-support` | 可复用厂商脚手架、上游授权与上游余额查询 |
 | `hermes-core-kit` | 能力 crate 的再导出门面；不含额外编排 |
 
