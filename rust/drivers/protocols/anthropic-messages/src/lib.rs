@@ -2223,11 +2223,10 @@ mod tests {
             Err(DriverError::Unsupported(_))
         ));
         r.presence_penalty = None;
+        // 17b974b:缺 max_tokens 收敛到声明缺省(Anthropic 契约必填),不再拒。
         r.max_tokens = None;
-        assert!(matches!(
-            build_anthropic_body(&r, false),
-            Err(DriverError::Unsupported(_))
-        ));
+        let body = build_anthropic_body(&r, false).expect("missing max_tokens converges");
+        assert!(body["max_tokens"].as_u64().unwrap_or(0) > 0);
     }
 
     #[test]
