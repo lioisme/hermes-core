@@ -201,7 +201,18 @@ fn normalize_one_tool(
         }
         return;
     }
-    if t.get("type").and_then(Value::as_str) != Some("function") {
+    let ty = t.get("type").and_then(Value::as_str);
+    if ty == Some("web_search") {
+        // Codex 的 hosted search 带 `external_web_access` 配置;Chat 方言只有
+        // 顶层 `web_search_options` 开关。false = 禁用 ⇒ 不声明该工具;
+        // true ⇒ 保留裸 `web_search`(Chat 适配器映射为 web_search_options)。
+        if t.get("external_web_access").and_then(Value::as_bool) == Some(false) {
+            return;
+        }
+        out.push(json!({"type": "web_search"}));
+        return;
+    }
+    if ty != Some("function") {
         out.push(t.clone());
         return;
     }
@@ -741,7 +752,8 @@ mod ingress_tests {
                         {"type": "function", "name": "nested_fn", "parameters": {"type": "object"}}
                     ]}
                 ]},
-                {"type": "web_search"}
+                {"type": "web_search"},
+                {"type": "web_search", "external_web_access": false}
             ]
         });
         let req = decode_responses_request(&v).unwrap();
@@ -751,7 +763,11 @@ mod ingress_tests {
             .filter_map(|t| t.pointer("/function/name").and_then(Value::as_str))
             .collect();
         assert_eq!(names, vec!["exec_command", "create_goal", "nested_fn"]);
-        assert!(tools.iter().any(|t| t["type"] == "web_search"));
+        assert_eq!(
+            tools.iter().filter(|t| t["type"] == "web_search").count(),
+            1,
+            "disabled hosted search must be dropped, enabled one kept"
+        );
         hermes_core_drivers::wire::compat::validate_tools(
             &req,
             hermes_core_drivers::Protocol::OpenAiCompletions,
