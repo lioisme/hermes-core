@@ -501,7 +501,7 @@ mod tests {
 
     /// 降级→命中;0 = 关闭(回滚位)必须真的不落任何状态。
     #[test]
-    fn cadium_demote_records_and_zero_disables_the_mechanism() {
+    fn cadmium_demote_records_and_zero_disables_the_mechanism() {
         let h = LegHealth::default();
         let k = key();
         assert!(!h.is_cooling(k));

@@ -672,7 +672,7 @@ mod tests {
     /// 生产实证的三条 4xx 必须被判成「换腿」—— 旧形态(只看状态码)对三者
     /// 一律判不重试,这是 V-005 的行为级反证。
     #[test]
-    fn cadium_capacity_shaped_4xx_advances() {
+    fn cadmium_capacity_shaped_4xx_advances() {
         let cases = [
             (400, "Model 'GLM-5.3-Flash' is at its concurrency limit (8); please retry later or use another model."),
             (400, "All providers for model \"x:free\" are busy right now (they hit their rate limit)."),
@@ -697,7 +697,7 @@ mod tests {
 
     /// 参数方言差异:2026-12-12 业主令②后 = 用户责任，不换腿、不降级。
     #[test]
-    fn cadium_unsupported_param_is_user_responsibility() {
+    fn cadmium_unsupported_param_is_user_responsibility() {
         let c = classify(
             400,
             None,
@@ -789,13 +789,13 @@ mod tests {
         }
     }
 
-    // MOSCOVIUM_V1 D3 改判留痕:旧 `cadium_status_fallback_matches_legacy_rule`
+    // MOSCOVIUM_V1 D3 改判留痕:旧 `cadmium_status_fallback_matches_legacy_rule`
     // 随 `advance_fallback` 退役(状态码白名单语义被令③「非 200 重匹配」取代;
     // 矩阵 = 核心 `routing::rematch::tests`)。
     /// 未分类别(措辞未收录)= `UpstreamRejected`(UNBITRIUM D4:`Unknown` 退役;
     /// 切腿不降级,业主令⑤「非 200 必须重撮合」)。
     #[test]
-    fn cadium_unclassified_falls_back_to_upstream_rejected() {
+    fn cadmium_unclassified_falls_back_to_upstream_rejected() {
         let unknown = classify(418, None, "teapot");
         assert_eq!(unknown, FailureClass::UpstreamRejected);
         assert!(unknown.advance() && !unknown.cool_down());
@@ -823,7 +823,7 @@ mod tests {
     /// 解析器归域名必须赢过状态码:400 的非信封体(生产实证 FastAPI `{"detail":…}`
     /// ×131、反代 HTML ×4)既不是客户端错也不是容量,类别 = 「看不懂这形状」。
     #[test]
-    fn cadium_envelope_code_wins_over_status() {
+    fn cadmium_envelope_code_wins_over_status() {
         let c = classify(
             400,
             Some(ERROR_CODE_ENVELOPE_UNRECOGNIZED),

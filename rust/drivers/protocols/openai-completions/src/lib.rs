@@ -1086,7 +1086,7 @@ mod frame_model_rewrite_tests {
     /// MEITNERIUM_V1 D4(M16/TG04):流内错误帧判别 —— 200+错误 SSE 不得聚合成
     /// 「空 content 成功」。openai 形 / anthropic 形 / error:null 非错误 / 正常帧零误伤。
     #[test]
-    fn in_stream_error_frames_are_detected_and_retaged_502() {
+    fn in_stream_error_frames_are_detected_and_retagged_502() {
         // openai 形
         let frames = vec![
             json!({"id":"c1","choices":[{"index":0,"delta":{"role":"assistant"}}]}),

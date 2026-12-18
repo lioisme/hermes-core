@@ -1751,7 +1751,7 @@ mod tests {
     /// MEITNERIUM_V1 D4(M16 同律):anthropic 流内错误事件判别 —— 200+错误
     /// SSE 不得聚合成空消息成功;error:null 零误伤。
     #[test]
-    fn in_stream_error_events_are_detected_and_retaged_502() {
+    fn in_stream_error_events_are_detected_and_retagged_502() {
         let events = vec![
             json!({"type":"message_start","message":{"id":"msg_1"}}),
             json!({"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}),
