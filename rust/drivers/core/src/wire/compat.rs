@@ -59,7 +59,8 @@ fn validate_parts(
             "gemini_part" => {
                 target == Protocol::Gemini && part.get("part").is_some_and(Value::is_object)
             }
-            "text" | "input_text" => part.get("text").is_some_and(Value::is_string),
+            // Responses assistant 历史块 output_text == text(跨方言同义)。
+            "text" | "input_text" | "output_text" => part.get("text").is_some_and(Value::is_string),
             "image_url" | "input_image" if !text_only => {
                 let url = part
                     .pointer("/image_url/url")

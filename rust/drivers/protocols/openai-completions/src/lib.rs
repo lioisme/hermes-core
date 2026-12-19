@@ -932,7 +932,8 @@ fn normalize_messages_for_chat(req: &mut UnifiedRequest) -> Result<(), DriverErr
                 for p in items {
                     let ty = p.get("type").and_then(Value::as_str).unwrap_or("");
                     match ty {
-                        "text" | "input_text" => {
+                        // Responses 的 assistant 历史块是 output_text;与 text 同义。
+                        "text" | "input_text" | "output_text" => {
                             if let Some(t) = p.get("text").and_then(Value::as_str) {
                                 parts.push(json!({"type":"text", "text":t}));
                             }
@@ -1050,6 +1051,11 @@ fn normalize_messages_for_chat(req: &mut UnifiedRequest) -> Result<(), DriverErr
                 extra.insert("reasoning_content".into(), Value::String(r));
                 m.extra = Value::Object(extra);
             }
+        }
+        // Anthropic 的 tool_result-only 消息已拆成独立 role:"tool";原消息
+        // 不含任何可上行内容,保留会生成 {"role":"user"} 空体被上游 400。
+        if m.role == Role::User && m.content.is_none() && m.tool_calls.is_none() {
+            continue;
         }
         out.push(m);
     }
@@ -1993,6 +1999,62 @@ impl Driver for OpenAIDriver {
 mod tests {
     use super::*;
     use hermes_core_drivers::{ClientEnvelope, ClientToolSpec, ToolMerge};
+
+    /// Responses 的 assistant 历史块类型是 `output_text`,Chat 侧必须等同 text。
+    #[test]
+    fn output_text_history_block_is_converted_to_text() {
+        let req = UnifiedRequest {
+            model: "m".into(),
+            messages: vec![hermes_core_drivers::wire::Message {
+                role: hermes_core_drivers::wire::Role::Assistant,
+                content: Some(json!([{ "type": "output_text", "text": "done" }])),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let body = build_chat_body(&req, false).unwrap();
+        assert_eq!(body["messages"][0]["content"], "done");
+    }
+
+    /// Anthropic 工具回执只有 tool_result 块:转 Chat 后应只剩 role:"tool",
+    /// 不得留下 {"role":"user"} 空消息(上游 400;2026-12-19 真机复现)。
+    #[test]
+    fn tool_result_only_message_does_not_leave_empty_user_message() {
+        let req = UnifiedRequest {
+            model: "m".into(),
+            messages: vec![
+                hermes_core_drivers::wire::Message {
+                    role: hermes_core_drivers::wire::Role::Assistant,
+                    content: Some(json!([{
+                        "type": "tool_use", "id": "t1", "name": "read",
+                        "input": {"path": "a.txt"}
+                    }])),
+                    ..Default::default()
+                },
+                hermes_core_drivers::wire::Message {
+                    role: hermes_core_drivers::wire::Role::User,
+                    content: Some(json!([{
+                        "type": "tool_result", "tool_use_id": "t1", "content": "ok"
+                    }])),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let body = build_chat_body(&req, false).unwrap();
+        let messages = body["messages"].as_array().unwrap();
+        assert!(
+            messages
+                .iter()
+                .all(|m| m.get("content").is_some() || m.get("tool_calls").is_some()),
+            "{messages:?}"
+        );
+        assert!(messages.iter().any(|m| m["role"] == "tool"), "{messages:?}");
+        assert!(
+            !messages.iter().any(|m| m["role"] == "user"),
+            "{messages:?}"
+        );
+    }
 
     /// RHENIUM_V1 T5.3:raw 路径保真 —— 未知键、显式 null、私有键原样;
     /// 只改 `model`/`stream`。Core 不做白名单裁剪。
