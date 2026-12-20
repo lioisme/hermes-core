@@ -396,6 +396,23 @@ impl LegHealth {
         had_ttl || had_block
     }
 
+    /// 人工解除单个凭据相关的全部瞬态熔断腿（仅内存，无持久化）。
+    pub fn reset_credential(&self, credential_id: i64) -> bool {
+        let mut st = self.state.lock();
+        let before = st.legs.len();
+        st.legs.retain(|k, _| k.2 != Some(credential_id));
+        st.legs.len() != before
+    }
+
+    /// 人工解除某渠道相关的全部瞬态熔断腿与错误率窗（仅内存，无持久化）。
+    pub fn reset_channel(&self, channel_id: i64) -> bool {
+        let mut st = self.state.lock();
+        let before = st.legs.len();
+        st.legs.retain(|k, _| k.0 != channel_id);
+        st.error_rates.remove(&channel_id);
+        st.legs.len() != before
+    }
+
     /// 观测计数 (hits, probe_admitted, probe_failed)(D1.6;/metrics 渲染边界)。
     pub fn counters(&self) -> (u64, u64, u64) {
         (

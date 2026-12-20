@@ -28,7 +28,7 @@ There is no core `UsageSpec`, `CallLog`, attribution/FK-repair port, `PriceBook`
 
 ## Generic SQL is not an application schema
 
-`hermes-core-data` deliberately depends on SQLx/SQLite. `Filter`, `Bind`, `PageWindow`, `run_paged`, `run_paged_tx` and `run_paged_split` supply mechanics: bind values, run caller-provided queries and return caller-selected row types. `TimeStamp` and `Outcome` supply scalar codecs. This is reusable but SQLite-specific, not a portable database abstraction.
+`hermes-core-data` supplies dialect-neutral query primitives (`Filter`, `Bind`, `PageWindow`, `PageQuery`, `Page<T>`); each consuming application supplies its own SQL executor for caller-provided queries and row types. `TimeStamp` and `Outcome` supply scalar codecs. The crate carries no SQLite runtime or backend coupling.
 
 A query that knows an application's users, model relations, credential ownership or financial columns belongs to that application, whether core would execute it or only construct its text. A SQL row derive on an application entity is also a storage projection. Naming an operation a port does not move its domain ownership.
 

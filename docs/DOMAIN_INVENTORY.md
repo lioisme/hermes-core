@@ -41,10 +41,10 @@ Sources: `rust/foundation/data/src/lib.rs`, `epoch.rs`.
 |---|---|
 | `epoch` | `TimeStamp`: epoch/RFC3339 conversion, day buckets and SQLite scalar codec; `Outcome`: parse/string/integer status representation |
 | Crate root pagination | `PageQuery`, `PageWindow`, `PageMeta`, `Page<T>`, `MAX_PAGE_DEPTH`, `clamp_page_depth`; bounded page/window resolution |
-| Crate root filters | `Bind`, `BindOne`, `Filter`: optional, multi-bind and IN conditions, SQL predicate text and ordered value collection; `bind_filter` |
-| Crate root execution | `PagedArgs`, `run_paged`, `run_paged_tx`, `run_paged_split`: caller-supplied count/list SQL and typed rows; `column_names` for inspection |
+| Crate root filters | `Bind`, `BindOne`, `Filter`: optional, multi-bind and IN conditions, SQL predicate text and ordered value collection |
+| Crate root arguments | `PagedArgs`: caller-supplied count/list SQL, filters and window; execution belongs to the consumer's SQL adapter |
 
-This package is SQLite-specific. It owns neither SQL identifiers nor table relationships. A consumer controls trusted SQL, value validation, access rules and transactions. Empty `cond_in` does not create a false predicate; short-circuit empty-result semantics in the caller.
+This package is dialect-neutral. It owns neither SQL identifiers nor table relationships. A consumer controls trusted SQL, value validation, access rules and transactions. Empty `cond_in` does not create a false predicate; short-circuit empty-result semantics in the caller.
 
 ## Pricing arithmetic — `hermes-core-pricing`
 
