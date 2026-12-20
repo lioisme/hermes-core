@@ -37,6 +37,10 @@ node --test tools/boundary/check.test.mjs
 
 ## Git and reporting
 
-Use `main`; do not create branches for isolation in this workspace. Stage only named files when committing is requested. Never use `git add -A`, `--no-verify`, `reset --hard` or force-push. Do not change global Git identity; use per-command identity if needed. Publishing, tags and deployment require user authorization. A consumer may pin a core commit for reproducibility; that does not impose lockstep releases on this project.
+- Commit identity is the owner's and nobody else's: `user.name` must be `lioisme` and `user.email` `lioisme@users.noreply.github.com` (global Git config). Never pass `-c user.name`/`-c user.email` or `--author`, never set `GIT_AUTHOR_*`/`GIT_COMMITTER_*`, never write repository-level identity config. If `git config user.email` is not the owner's, stop and ask.
+- Enable the hooks once per clone: `git config core.hooksPath .githooks`. `.githooks/commit-msg` rejects any commit whose author or committer is not the owner; the CI `identity` job rejects the same on every push.
+- Work on `dev`. `main` receives merges from `dev` only after the `dev` CI run is fully green and only when the owner asks for the merge. Nobody commits to or pushes `main` directly.
+- Stage only named files when committing is requested. Never use `git add -A`, `--no-verify`, `reset --hard` or force-push.
+- The workspace version changes only in a release commit the owner asked for. Publishing, tags and deployment require the owner's explicit authorization. A consumer may pin a core commit for reproducibility; that does not impose lockstep releases on this project.
 
 Current separation status: **verified** (2026-12-09): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -j 2 -- -D warnings`, `cargo test --workspace -j 2` and both boundary gates pass on this tree. Documentation is not evidence of a passing build, test suite, neutrality gate or performance target.
