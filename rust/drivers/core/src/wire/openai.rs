@@ -160,7 +160,7 @@ pub fn err_missing_content_type() -> ApiError {
 
 pub fn err_server() -> ApiError {
     // VELUM_V1 D4(VE-04,V11):网关自有 5xx 必带稳定码 —— 无码出参在前端
-    // 连 `(code)` 尾巴都不带,只落「操作失败」(webui/src/api/http.ts:229)。
+    // 连 `(code)` 尾巴都不带,只落「操作失败」(hermes-web `src/api/http.ts`)。
     ApiError::new(
         "The server had an error while processing your request.",
         ERROR_TYPE_SERVER,

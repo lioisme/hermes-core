@@ -2292,7 +2292,7 @@ pub fn upstream_oauth_registrations() -> impl Iterator<Item = &'static UpstreamO
 //
 // 存在理由:驱动是**编译时集成**,其 `display_name`/`description`/`form_schema`
 // 文案此前是编译期**中文常量**,语言切换靠**前端**以厂商名为键的词典
-// (`webui/src/lib/vendorLabels.ts` 的 `vendorI18n.names.<厂商>` /
+// (hermes-web 已退役的 `vendorLabels.ts` 的 `vendorI18n.names.<厂商>` /
 // `vendorForm.<厂商>.<字段>.<part>`)—— 即「驱动自己的文案由前端负责」,与业主令⑪
 // 「驱动自己的国际化由驱动负责」相反,且前端词典是「系统感知厂商名」的载体。
 //
