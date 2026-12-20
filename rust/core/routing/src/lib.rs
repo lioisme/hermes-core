@@ -18,9 +18,8 @@ pub use planning::{
     KeyRotation, ATTEMPT_POLICY_KINDS,
 };
 pub use policy::{
-    route_policy, FailoverPolicy, InflightCounters, LeastInflightPolicy, PolicyCtx,
-    PriorityWeightPolicy, RandomPolicy, RoutePolicy, RoutePolicyKind, WeightedRoundRobinPolicy,
-    ROUTE_POLICY_KINDS,
+    route_policy, InflightCounters, OrderedPolicy, PolicyCtx, RoutePolicy, RoutePolicyKind,
+    WeightedPolicy, ROUTE_POLICY_KINDS,
 };
 // UNBIENNIUM P4-⑥:RateGovernor 迁址 hermes_core_primitives::rate_governor(限流关节=中立技术底座;
 // 判定原语仍单源,编排面经 shared 引用;BH-I3 挂名纠偏)

@@ -7,10 +7,10 @@
 //! use hermes_core_kit::{routing, usage};
 //!
 //! let candidates = [routing::RouteLeg {
-//!     id: 1, physical_model_id: 10, weight: 1, priority: 0, is_active: 1,
+//!     id: 1, physical_model_id: 10, weight: 1, priority: 0, position: 0, is_active: 1,
 //! }];
 //! let rotation = routing::RotationState::default();
-//! let ordered = routing::select_order("failover", 42, &candidates, &rotation);
+//! let ordered = routing::select_order("ordered", 42, &candidates, &rotation);
 //! assert_eq!(ordered[0].id, 1);
 //!
 //! let mut summary = usage::UsageSummary::default();
