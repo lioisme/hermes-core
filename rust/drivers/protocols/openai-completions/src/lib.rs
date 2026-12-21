@@ -71,16 +71,13 @@ impl OpenAIDriver {
     /// URL 时取代理工厂客户端(单源 `drivers_trait::proxy`;构建失败落回装配
     /// 注入的直连 + warn,直连零变化)。传输档 = 默认(h2 ALPN 协商);
     /// `http1_only` 驱动不消费代理(D5 注册限制,契约 §B1-5)。
-    fn client_for(&self, credential: &hermes_core_drivers::ChannelCredential) -> reqwest::Client {
+    fn client_for(
+        &self,
+        credential: &hermes_core_drivers::ChannelCredential,
+    ) -> Result<reqwest::Client, DriverError> {
         match &credential.proxy_url {
-            Some(url) => match hermes_core_drivers::proxy::client_for(url, false) {
-                Ok(c) => c,
-                Err(e) => {
-                    tracing::warn!(error = %e, "proxy client build failed; falling back to direct");
-                    self.client.clone()
-                }
-            },
-            None => self.client.clone(),
+            Some(url) => hermes_core_drivers::proxy::client_for(url, false),
+            None => Ok(self.client.clone()),
         }
     }
 }
@@ -288,7 +285,7 @@ impl OpenAIDriver {
             .apply(
                 credential.apply_extra_headers(
                     credential.apply_user_agent(
-                        self.client_for(credential)
+                        self.client_for(credential)?
                             .post(final_url)
                             .timeout(policy.request),
                     ),
@@ -1272,7 +1269,7 @@ impl Driver for OpenAIDriver {
         let builder = auth.apply(
             credential.apply_extra_headers(
                 credential.apply_user_agent(
-                    self.client_for(credential)
+                    self.client_for(credential)?
                         .post(final_url)
                         .timeout(policy.request),
                 ),
@@ -1382,7 +1379,7 @@ impl Driver for OpenAIDriver {
         // (`stream_idle_timeout_secs`,零字节即断)约束 —— 这是正确的判据:
         // 慢但持续的流合法,停摆的流非法。
         let builder = auth.apply(credential.apply_extra_headers(
-            credential.apply_user_agent(self.client_for(credential).post(final_url)),
+            credential.apply_user_agent(self.client_for(credential)?.post(final_url)),
         ));
         let builder = hermes_core_drivers::apply_forwarded_headers(builder, policy);
         let resp = builder
@@ -1605,7 +1602,7 @@ impl Driver for OpenAIDriver {
         policy: &hermes_core_drivers::OutboundPolicy,
     ) -> Result<Vec<UpstreamModel>, DriverError> {
         list_models_openai_compat(
-            &self.client_for(credential),
+            &self.client_for(credential)?,
             credential,
             DEFAULT_BASE_URL,
             policy,
@@ -1648,7 +1645,7 @@ impl Driver for OpenAIDriver {
             .apply(
                 credential.apply_extra_headers(
                     credential.apply_user_agent(
-                        self.client_for(credential)
+                        self.client_for(credential)?
                             .post(final_url)
                             .timeout(policy.request),
                     ),
@@ -1704,7 +1701,7 @@ impl Driver for OpenAIDriver {
             .apply(
                 credential.apply_extra_headers(
                     credential.apply_user_agent(
-                        self.client_for(credential)
+                        self.client_for(credential)?
                             .post(final_url)
                             .timeout(policy.request),
                     ),
@@ -1761,7 +1758,7 @@ impl Driver for OpenAIDriver {
             .apply(
                 credential.apply_extra_headers(
                     credential.apply_user_agent(
-                        self.client_for(credential)
+                        self.client_for(credential)?
                             .post(final_url)
                             .timeout(policy.request),
                     ),
@@ -1827,7 +1824,7 @@ impl Driver for OpenAIDriver {
             .apply(
                 credential.apply_extra_headers(
                     credential.apply_user_agent(
-                        self.client_for(credential)
+                        self.client_for(credential)?
                             .post(final_url)
                             .timeout(policy.request),
                     ),
@@ -1868,7 +1865,7 @@ impl Driver for OpenAIDriver {
             .apply(
                 credential.apply_extra_headers(
                     credential.apply_user_agent(
-                        self.client_for(credential)
+                        self.client_for(credential)?
                             .get(final_url)
                             .timeout(policy.request),
                     ),
@@ -1907,7 +1904,7 @@ impl Driver for OpenAIDriver {
             .apply(
                 credential.apply_extra_headers(
                     credential.apply_user_agent(
-                        self.client_for(credential)
+                        self.client_for(credential)?
                             .get(final_url)
                             .timeout(policy.request),
                     ),
@@ -1958,7 +1955,7 @@ impl Driver for OpenAIDriver {
         let builder = auth.apply(
             credential.apply_extra_headers(
                 credential.apply_user_agent(
-                    self.client_for(credential)
+                    self.client_for(credential)?
                         .post(final_url)
                         .timeout(policy.request),
                 ),

@@ -73,16 +73,13 @@ pub struct ResponsesDriver {
 impl ResponsesDriver {
     /// BOHRIUM_V1 D5(令⑤,契约 §B1-4/V-BH4):出站客户端解析 —— 同
     /// `OpenAIDriver::client_for`(凭据代理 → 工厂;失败/无代理 = 直连)。
-    fn client_for(&self, credential: &hermes_core_drivers::ChannelCredential) -> reqwest::Client {
+    fn client_for(
+        &self,
+        credential: &hermes_core_drivers::ChannelCredential,
+    ) -> Result<reqwest::Client, DriverError> {
         match &credential.proxy_url {
-            Some(url) => match hermes_core_drivers::proxy::client_for(url, false) {
-                Ok(c) => c,
-                Err(e) => {
-                    tracing::warn!(error = %e, "proxy client build failed; falling back to direct");
-                    self.client.clone()
-                }
-            },
-            None => self.client.clone(),
+            Some(url) => hermes_core_drivers::proxy::client_for(url, false),
+            None => Ok(self.client.clone()),
         }
     }
 }
@@ -1332,7 +1329,7 @@ impl Driver for ResponsesDriver {
         let final_body = signed.body;
         let builder = auth.apply(
             credential.apply_user_agent(
-                self.client_for(credential)
+                self.client_for(credential)?
                     .post(final_url)
                     .timeout(policy.request),
             ),
@@ -1392,7 +1389,7 @@ impl Driver for ResponsesDriver {
         let auth = signed.auth;
         let final_body = signed.body;
         let builder =
-            auth.apply(credential.apply_user_agent(self.client_for(credential).post(final_url)));
+            auth.apply(credential.apply_user_agent(self.client_for(credential)?.post(final_url)));
         let builder = hermes_core_drivers::apply_forwarded_headers(builder, policy);
         let resp = builder
             .header("content-type", "application/json")
@@ -1507,7 +1504,7 @@ impl Driver for ResponsesDriver {
     ) -> Result<Vec<UpstreamModel>, DriverError> {
         // Responses 驱动与 openai 驱动共享 /models 目录语义
         hermes_core_protocol_openai_completions::list_models_openai_compat(
-            &self.client_for(credential),
+            &self.client_for(credential)?,
             credential,
             DEFAULT_BASE_URL,
             policy,
@@ -1545,7 +1542,7 @@ impl Driver for ResponsesDriver {
         let auth = signed.auth;
         let builder = auth.apply(
             credential.apply_user_agent(
-                self.client_for(credential)
+                self.client_for(credential)?
                     .post(final_url)
                     .timeout(policy.request),
             ),

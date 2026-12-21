@@ -15,7 +15,7 @@
 
 use crate::strategy::{head_first, RotationState, RouteLeg};
 
-/// 路由策略种类(内置实现闭集;kind 字符串 = DB `routing_policies.kind` 词表)。
+/// 路由策略种类(内置实现闭集;kind 字符串 = DB `virtual_models.routing_policy` 词表)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RoutePolicyKind {
     /// 顺序(缺省):按分流位置依次尝试,被拒即顺延下一支。

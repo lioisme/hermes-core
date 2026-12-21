@@ -126,6 +126,8 @@ pub struct VlessLink {
     pub fingerprint: Option<String>,
     /// `flow`(如 `xtls-rprx-vision`);原样保留,由宿主判定是否承载。
     pub flow: Option<String>,
+    /// `allowInsecure=1`(关证书校验;仅 TLS,REALITY 恒 false)。
+    pub allow_insecure: bool,
     /// 备注名(`#` 片段,已百分号解码;非 UTF-8 时保留原始字节)。
     pub remark: Option<String>,
 }
@@ -210,6 +212,7 @@ pub fn parse_vless_link(link: &str) -> Result<VlessLink, LinkError> {
     let mut short_id = None;
     let mut fingerprint = None;
     let mut flow = None;
+    let mut allow_insecure = false;
     for pair in query.split('&').filter(|p| !p.is_empty()) {
         let (raw_key, raw_value) = pair.split_once('=').unwrap_or((pair, ""));
         let key = raw_key.to_ascii_lowercase();
@@ -252,8 +255,14 @@ pub fn parse_vless_link(link: &str) -> Result<VlessLink, LinkError> {
                     return Err(LinkError::Unsupported("headerType"));
                 }
             }
-            "alpn" | "allowinsecure" | "insecure" => {
-                // 由宿主 TLS 层消费;此处不校验取值
+            "allowinsecure" | "insecure" => {
+                allow_insecure = matches!(
+                    value.to_ascii_lowercase().as_str(),
+                    "1" | "true" | "yes" | "on"
+                );
+            }
+            "alpn" => {
+                // 由宿主 TLS 层消费(本仓取默认 ALPN);此处不校验取值
             }
             _ => {
                 // 未知参数:显式拒绝。链接里每一项都是用户的意图,吞掉等于替用户改配置。
@@ -296,6 +305,7 @@ pub fn parse_vless_link(link: &str) -> Result<VlessLink, LinkError> {
         reality_short_id: short_id,
         fingerprint,
         flow,
+        allow_insecure: allow_insecure && security == Security::Tls,
         remark: fragment.map(|f| String::from_utf8_lossy(&percent_decode(f)).into_owned()),
     })
 }

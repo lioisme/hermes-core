@@ -98,11 +98,19 @@ impl FailureClass {
     }
 
     /// Gateway-owned client status. Upstream status never leaks to the client.
+    /// RFC 9110/6585: quota and capacity exhaustion are retryable "too many
+    /// requests" facts for the caller (429 + Retry-After); transport and
+    /// upstream 5xx are bad gateways (502); the rest stay 503.
     pub fn client_status(self) -> u16 {
         match self {
             Self::InvalidPayload | Self::UnsupportedParam => 400,
-            Self::Parse | Self::EnvelopeUnrecognized | Self::Transport => 502,
-            Self::BuildRequest | Self::Unsupported => 502,
+            Self::Parse
+            | Self::EnvelopeUnrecognized
+            | Self::Transport
+            | Self::BuildRequest
+            | Self::Unsupported
+            | Self::UpstreamServerError => 502,
+            Self::Quota | Self::Capacity => 429,
             _ => 503,
         }
     }
