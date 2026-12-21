@@ -96,6 +96,24 @@ pub fn redact_proxy_url(raw: &str) -> String {
     }
 }
 
+/// 代理 URL 的脱敏回显(scheme://host:port;userinfo/路径/查询全部丢弃)。
+/// 非法串返回空串(不编造)。管理面 `proxy_url_hint` 的单源。
+pub fn proxy_hint(raw: &str) -> String {
+    match reqwest::Url::parse(raw.trim()) {
+        Ok(url) => {
+            let host = url.host_str().unwrap_or("");
+            if host.is_empty() {
+                return String::new();
+            }
+            match url.port() {
+                Some(port) => format!("{}://{}:{}", url.scheme(), host, port),
+                None => format!("{}://{}", url.scheme(), host),
+            }
+        }
+        Err(_) => String::new(),
+    }
+}
+
 fn proxy_misconfigured(detail: String) -> DriverError {
     DriverError::BuildRequest(format!("proxy_misconfigured: {detail}"))
 }
@@ -261,5 +279,16 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(!err.contains("secret"), "{err}");
+        assert_eq!(
+            proxy_hint("http://user:pass@proxy.example:8080/path?x=1"),
+            "http://proxy.example:8080"
+        );
+        assert_eq!(
+            proxy_hint(
+                "vless://11111111-2222-3333-4444-555555555555@example.test:443?security=tls"
+            ),
+            "vless://example.test:443"
+        );
+        assert_eq!(proxy_hint("garbage"), "");
     }
 }
