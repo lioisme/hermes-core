@@ -6,8 +6,8 @@
 //! * [`OrderedPolicy`](缺省):按分流位置依次问,同位按 id;
 //! * [`WeightedPolicy`]:priority 升序分层,层内按权重平滑轮询选首,其余按权重降序兜底。
 //!
-//! 退役的四种(`weighted_round_robin` / `random` / `least_inflight` / `failover` /
-//! `least_cost`)由 [`RoutePolicyKind::parse`] 按就近语义归并,只为迁移前的旧行兜底。
+//! 退役词表(`priority_weight` / `weighted_round_robin` / `random` / `least_inflight` /
+//! `failover` / `least_cost`)由 [`RoutePolicyKind::parse`] 按就近语义归并,只为迁移前的旧行兜底。
 //!
 //! **内核保留(业主令⑤「推翻」的落地解释)**:SWRR 游标计费分离
 //! ([`crate::strategy::RotationState`])与既有序语义原样保留为 `weighted`;

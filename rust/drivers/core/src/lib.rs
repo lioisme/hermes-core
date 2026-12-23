@@ -2356,14 +2356,16 @@ pub struct ChannelCredential {
     /// `DriverManifest.egress_proxy_allowed` 开启时由 `prepare_credential` 从
     /// `vendor_config.proxy_url` 校验晋升;声明位关闭的驱动恒 `None`(结构性
     /// 禁代理,opencode 指纹链的表达面)。消费 = 协议脚手架/目录腿经
-    /// [`crate::proxy::client_for`] 取代理客户端;代理失败语义 = Transport
-    /// 错误入既有故障转移(契约 §B1-4.3)。
+    /// [`crate::proxy::client_for`] 取代理客户端;代理校验/构建失败 =
+    /// `BuildRequest`(`proxy_misconfigured`)终止本次尝试,不回退直连(契约
+    /// §B1-4.3);运行期代理不可达 = Transport 错误入既有故障转移。
     pub proxy_url: Option<String>,
 }
 
 /// BOHRIUM_V1 D5(令⑤):凭据级出网代理 URL 语法校验单源(写路径
-/// `validate_config` 与调用期 `prepare_credential` 共用;判据 =
-/// 协议白名单 http/https/socks5 + 主机 + 端口 1-65535)。
+/// `validate_config` 与调用期 `prepare_credential` 共用;协议白名单
+/// http/https/socks5/vless + 主机/端口形状;`vless://` 形状单源由
+/// `primitives::vless` 校验,由宿主回环 SOCKS5 桥承载)。
 /// 返回归一化(trim)串;不校验可达性(运行期失败 = Transport 入故障转移)。
 pub fn validate_proxy_url(raw: &str) -> Result<String, DriverError> {
     let trimmed = raw.trim();

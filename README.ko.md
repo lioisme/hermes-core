@@ -14,9 +14,9 @@ AI / 토큰 게이트웨이용 재사용 Rust 인프라. 라우팅 알고리즘,
 
 | 패키지 | 책임 |
 |---|---|
-| `hermes-core-primitives` | 시간, 금액 변환, 암호학, 네트워크 신원, 속도 제한, AI 식별 어휘 |
+| `hermes-core-primitives` | 시간, 금액 변환, 암호학, 네트워크 신원, 속도 제한, VLESS 프록시 링크 파싱/코덱과 프록시 헬퍼 |
 | `hermes-core-ai-lexicon` | 공유 AI 용어와 모델 패밀리 어휘 |
-| `hermes-core-data` | 호출자가 SQL을 제공하는 SQLite 쿼리/페이지네이션, epoch와 결과 타입 |
+| `hermes-core-data` | 호출자 SQL을 위한 방언 중립 쿼리 원시 타입(필터, 바인드, 페이지네이션), epoch와 결과 스칼라 타입 |
 | `hermes-core-pricing` | 토큰 계량, 정수 비용, 반올림, 범용 배율 변환 |
 | `hermes-core-routing` | 후보 정렬, 시도 계획, 용량, 상태, 재시도, 재매칭 결정 |
 | `hermes-core-usage` | 표준 라이브러리만 사용하는 토큰/결과/시간 요약 |

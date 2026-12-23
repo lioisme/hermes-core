@@ -72,7 +72,8 @@ pub struct ResponsesDriver {
 
 impl ResponsesDriver {
     /// BOHRIUM_V1 D5(令⑤,契约 §B1-4/V-BH4):出站客户端解析 —— 同
-    /// `OpenAIDriver::client_for`(凭据代理 → 工厂;失败/无代理 = 直连)。
+    /// `OpenAIDriver::client_for`(凭据代理 → 工厂;无代理 = 注入的直连;
+    /// 代理校验/构建失败 fail-closed)。
     fn client_for(
         &self,
         credential: &hermes_core_drivers::ChannelCredential,

@@ -68,8 +68,8 @@ pub struct OpenAIDriver {
 
 impl OpenAIDriver {
     /// BOHRIUM_V1 D5(令⑤,契约 §B1-4/V-BH4):出站客户端解析 —— 凭据携代理
-    /// URL 时取代理工厂客户端(单源 `drivers_trait::proxy`;构建失败落回装配
-    /// 注入的直连 + warn,直连零变化)。传输档 = 默认(h2 ALPN 协商);
+    /// URL 时取代理工厂客户端(单源 `drivers_trait::proxy`;校验/构建失败
+    /// fail-closed 终止本次尝试,不回退直连)。传输档 = 默认(h2 ALPN 协商);
     /// `http1_only` 驱动不消费代理(D5 注册限制,契约 §B1-5)。
     fn client_for(
         &self,

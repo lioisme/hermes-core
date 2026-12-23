@@ -60,8 +60,8 @@ pub struct VendorDriver {
 
 impl VendorDriver {
     /// BOHRIUM_V1 D5(令⑤,契约 §B1-4/V-BH4):出站客户端解析 —— 凭据携代理
-    /// URL 时取代理工厂客户端(单源 `drivers_trait::proxy`;构建失败落回装配
-    /// 注入的直连 + warn)。仅服务 VendorDriver 自持的腿(gemini/目录);
+    /// URL 时取代理工厂客户端(单源 `drivers_trait::proxy`;校验/构建失败
+    /// fail-closed 终止本次尝试,不回退直连)。仅服务 VendorDriver 自持的腿(gemini/目录);
     /// OpenAI/Responses/Anthropic 腿由各自 scaffold 的 `client_for` 解析。
     fn client_for(&self, credential: &ChannelCredential) -> Result<reqwest::Client, DriverError> {
         match &credential.proxy_url {

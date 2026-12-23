@@ -5,7 +5,7 @@ Hermes Core is an independent library workspace for any AI or token gateway. Its
 ## Ownership rules
 
 - Keep application schemas, identity and permission policy, durable request lifecycle records, settlement, price-book policy and database model projections in the consuming application. An injected trait or a SQL string builder can still encode application business knowledge.
-- `data` may implement generic SQLite query execution, binding and pagination. It receives SQL and row types from callers; it must not introduce application table names, migrations or entity relationships.
+- `data` provides dialect-neutral query primitives (filters, binds, paging) and scalar types. Callers supply their own SQL executor, SQL and row types; it must not introduce application table names, migrations or entity relationships.
 - `usage` contains generic token/outcome/duration summaries and uses only the standard library. It is not an application log repository or analytics access-control layer.
 - `modelcatalog` exposes typed source facts and parsers. Storage encodings, row derives, persistent merge/override policy and embedded application snapshots belong to consumers.
 - `pricing` owns generic arithmetic. Sale/purchase price books, payer/payee decisions and settlement do not belong here.
@@ -43,4 +43,4 @@ node --test tools/boundary/check.test.mjs
 - Stage only named files when committing is requested. Never use `git add -A`, `--no-verify`, `reset --hard` or force-push.
 - The workspace version changes only in a release commit the owner asked for. Publishing, tags and deployment require the owner's explicit authorization. A consumer may pin a core commit for reproducibility; that does not impose lockstep releases on this project.
 
-Current separation status: **verified** (2026-12-09): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -j 2 -- -D warnings`, `cargo test --workspace -j 2` and both boundary gates pass on this tree. Documentation is not evidence of a passing build, test suite, neutrality gate or performance target.
+Current separation status: **verified** (2026-12-24): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -j 2 -- -D warnings`, `cargo test --workspace -j 2` (472 passed, 0 failed, 2 ignored) and both boundary gates pass on this tree. Documentation is not evidence of a passing build, test suite, neutrality gate or performance target.
