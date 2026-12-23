@@ -16,9 +16,9 @@ import paths and compatibility limits.
 
 | Package | Responsibility |
 |---|---|
-| `hermes-core-primitives` | Time, money conversion, cryptography, network identity, rate limiting and AI identity vocabularies |
+| `hermes-core-primitives` | Time, money conversion, cryptography, network identity, rate limiting, VLESS proxy-link parsing/codecs and proxy helpers |
 | `hermes-core-ai-lexicon` | Shared AI terminology and model-family vocabularies |
-| `hermes-core-data` | SQLite query and pagination mechanics with caller-supplied SQL; epoch and outcome types |
+| `hermes-core-data` | Dialect-neutral query primitives (filters, binds, paging) for caller-supplied SQL; epoch and outcome scalar types |
 | `hermes-core-pricing` | Token metering, integer costs, rounding and generic rate scaling |
 | `hermes-core-routing` | Candidate ordering, attempt planning, capacity, health, retry and rematch decisions |
 | `hermes-core-usage` | Standard-library-only token, outcome and duration summaries |

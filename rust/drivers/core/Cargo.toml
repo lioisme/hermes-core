@@ -38,4 +38,5 @@ chrono.workspace = true
 httpdate.workspace = true
 # BOHRIUM_V1 D5:代理工厂测试(异步缓存用例)
 [dev-dependencies]
-tokio.workspace = true
+# OGANESSON_V1 T4.1:socks5 代理集成测试需要本地监听(dev-only 特性)。
+tokio = { workspace = true, features = ["net", "io-util", "rt-multi-thread"] }

@@ -1884,13 +1884,16 @@ impl DriverManifest {
         //     (写路径 validate_config 已先行把关,此处为纵深防御:校验失败
         //     不晋升 + warn 留痕,签名保持 `()` 以免波及全部调用点)。声明位
         //     关闭 = 有值也不晋升(结构性禁代理;指纹链驱动不消费代理)。
+        // OGANESSON_V1 T4.1(要求 1;F2):**fail-closed** —— 校验失败时保留原始值,
+        // 由 `proxy::client_for` 在出站前以 `proxy_misconfigured` 终止本次尝试;
+        // 绝不静默清空代理回落直连(旧形态 `None` + warn = 代理被静默绕过)。
         cred.proxy_url = if self.egress_proxy_allowed {
             match cred.vendor_config.get("proxy_url").and_then(|v| v.as_str()) {
                 Some(raw) if !raw.trim().is_empty() => match validate_proxy_url(raw) {
                     Ok(url) => Some(url),
                     Err(e) => {
-                        tracing::warn!(driver = self.name, error = %e, "proxy_url rejected at prepare (write path should have caught this); egress falls back to direct");
-                        None
+                        tracing::warn!(driver = self.name, error = %e, "proxy_url rejected at prepare (write path should have caught this); the attempt will fail closed instead of going direct");
+                        Some(raw.trim().to_string())
                     }
                 },
                 _ => None,
@@ -2292,7 +2295,7 @@ pub fn upstream_oauth_registrations() -> impl Iterator<Item = &'static UpstreamO
 //
 // 存在理由:驱动是**编译时集成**,其 `display_name`/`description`/`form_schema`
 // 文案此前是编译期**中文常量**,语言切换靠**前端**以厂商名为键的词典
-// (`webui/src/lib/vendorLabels.ts` 的 `vendorI18n.names.<厂商>` /
+// (hermes-web 已退役的 `vendorLabels.ts` 的 `vendorI18n.names.<厂商>` /
 // `vendorForm.<厂商>.<字段>.<part>`)—— 即「驱动自己的文案由前端负责」,与业主令⑪
 // 「驱动自己的国际化由驱动负责」相反,且前端词典是「系统感知厂商名」的载体。
 //
@@ -2353,14 +2356,16 @@ pub struct ChannelCredential {
     /// `DriverManifest.egress_proxy_allowed` 开启时由 `prepare_credential` 从
     /// `vendor_config.proxy_url` 校验晋升;声明位关闭的驱动恒 `None`(结构性
     /// 禁代理,opencode 指纹链的表达面)。消费 = 协议脚手架/目录腿经
-    /// [`crate::proxy::client_for`] 取代理客户端;代理失败语义 = Transport
-    /// 错误入既有故障转移(契约 §B1-4.3)。
+    /// [`crate::proxy::client_for`] 取代理客户端;代理校验/构建失败 =
+    /// `BuildRequest`(`proxy_misconfigured`)终止本次尝试,不回退直连(契约
+    /// §B1-4.3);运行期代理不可达 = Transport 错误入既有故障转移。
     pub proxy_url: Option<String>,
 }
 
 /// BOHRIUM_V1 D5(令⑤):凭据级出网代理 URL 语法校验单源(写路径
-/// `validate_config` 与调用期 `prepare_credential` 共用;判据 =
-/// 协议白名单 http/https/socks5 + 主机 + 端口 1-65535)。
+/// `validate_config` 与调用期 `prepare_credential` 共用;协议白名单
+/// http/https/socks5/vless + 主机/端口形状;`vless://` 形状单源由
+/// `primitives::vless` 校验,由宿主回环 SOCKS5 桥承载)。
 /// 返回归一化(trim)串;不校验可达性(运行期失败 = Transport 入故障转移)。
 pub fn validate_proxy_url(raw: &str) -> Result<String, DriverError> {
     let trimmed = raw.trim();
@@ -2368,9 +2373,15 @@ pub fn validate_proxy_url(raw: &str) -> Result<String, DriverError> {
         .map_err(|_| DriverError::BuildRequest("proxy_url must be an absolute URL".into()))?;
     match url.scheme() {
         "http" | "https" | "socks5" => {}
+        // OGANESSON_V1 T4(要求 1):VLESS 链接由宿主回环 SOCKS5 桥承载;链接
+        // 形状校验单源 = `primitives::vless`(未知参数/缺失项显式拒绝)。
+        "vless" => {
+            hermes_core_primitives::vless::parse_vless_link(trimmed)
+                .map_err(|e| DriverError::BuildRequest(format!("proxy_misconfigured: {e}")))?;
+        }
         other => {
             return Err(DriverError::BuildRequest(format!(
-                "proxy_url scheme '{other}' not supported (http | https | socks5)"
+                "proxy_url scheme '{other}' not supported (http | https | socks5 | vless)"
             )))
         }
     }
@@ -6447,12 +6458,14 @@ mod proxy_promotion_tests {
     }
 
     #[test]
-    fn allowed_but_invalid_does_not_promote() {
+    fn allowed_but_invalid_stays_fail_closed() {
         let m = manifest_allowing(true);
-        // 非法协议 = 校验失败,不晋升(纵深防御,warn 后直连)。
+        // OGANESSON_V1 T4.1(F2):非法代理不再被清空(那会静默回落直连)——
+        // 原值保留,由 `proxy::client_for` 在出站前以 proxy_misconfigured 终止。
         let mut cred = cred_with_proxy(Some("ftp://127.0.0.1:21"));
         m.prepare_credential(&mut cred);
-        assert_eq!(cred.proxy_url, None);
+        assert_eq!(cred.proxy_url.as_deref(), Some("ftp://127.0.0.1:21"));
+        assert!(crate::proxy::client_for(cred.proxy_url.as_deref().unwrap(), false).is_err());
     }
 
     #[test]
@@ -6468,6 +6481,15 @@ mod proxy_promotion_tests {
         assert!(validate_proxy_url("http://a.example:8080").is_ok());
         assert!(validate_proxy_url("https://a.example:8443").is_ok());
         assert!(validate_proxy_url("socks5://a.example:1080").is_ok());
+        // VLESS 链接:合法形状放行,坏参数显式拒绝(fail-closed)。
+        assert!(validate_proxy_url(
+            "vless://11111111-2222-3333-4444-555555555555@a.example:443?type=ws&security=tls&sni=a.example&path=%2Fws"
+        )
+        .is_ok());
+        assert!(validate_proxy_url(
+            "vless://11111111-2222-3333-4444-555555555555@a.example:443?security=reality"
+        )
+        .is_err());
         // 缺省端口(http = 80)合法
         assert!(validate_proxy_url("http://a.example").is_ok());
         // 非法

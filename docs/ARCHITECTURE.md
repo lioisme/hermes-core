@@ -1,6 +1,6 @@
 # Hermes Core architecture
 
-Hermes Core is a compile-time library for AI and token gateway infrastructure. It owns reusable algorithms and protocol contracts; a consuming application owns its service, persistent schema and business decisions. Current separation status is **verified on 2026-12-09** for this tree. This document specifies the boundary and acceptance criteria and records the local verification evidence.
+Hermes Core is a compile-time library for AI and token gateway infrastructure. It owns reusable algorithms and protocol contracts; a consuming application owns its service, persistent schema and business decisions. Current separation status is **verified on 2026-12-24** for this tree. This document specifies the boundary and acceptance criteria and records the local verification evidence.
 
 ## Package structure
 
@@ -21,14 +21,14 @@ Allowed internal dependencies are declared in `tools/boundary/edges.toml`. `tool
 | Usage | Token/outcome/duration aggregation with saturation and explicit missing timing | Durable logs, query specifications, analytics permissions, error vocabulary and reporting schema |
 | Pricing | Integer token/call arithmetic, rounding and generic scaling | Price books, sale/purchase policy, payer/payee selection, balances and settlement |
 | Model metadata | Typed normalized facts, identity helpers and parsers | Fetch scheduling, embedded snapshots, storage rows, source precedence, overrides and persistence |
-| Data access | Generic SQLite binding, filtering and pagination over caller-supplied SQL | Table/column names, relationships, migrations, indexes and transactions that encode business operations |
+| Data access | Dialect-neutral filters, binds, pagination types and scalar codecs for caller-supplied SQL | SQL execution drivers, table/column names, relationships, migrations, indexes and transactions that encode business operations |
 | Presentation/operations | No gateway service or UI | HTTP server, UI, configuration, metrics exposure, deployment, backup and recovery |
 
 There is no core `UsageSpec`, `CallLog`, attribution/FK-repair port, `PriceBook`, `CallQuote`, application `UsageSink`, lifecycle `InflightState` or application billing gate. Upstream balance queries in driver support describe the external provider protocol; they are separate from application balances and settlement.
 
 ## Generic SQL is not an application schema
 
-`hermes-core-data` deliberately depends on SQLx/SQLite. `Filter`, `Bind`, `PageWindow`, `run_paged`, `run_paged_tx` and `run_paged_split` supply mechanics: bind values, run caller-provided queries and return caller-selected row types. `TimeStamp` and `Outcome` supply scalar codecs. This is reusable but SQLite-specific, not a portable database abstraction.
+`hermes-core-data` supplies dialect-neutral query primitives (`Filter`, `Bind`, `PageWindow`, `PageQuery`, `Page<T>`); each consuming application supplies its own SQL executor for caller-provided queries and row types. `TimeStamp` and `Outcome` supply scalar codecs. The crate carries no SQLite runtime or backend coupling.
 
 A query that knows an application's users, model relations, credential ownership or financial columns belongs to that application, whether core would execute it or only construct its text. A SQL row derive on an application entity is also a storage projection. Naming an operation a port does not move its domain ownership.
 
@@ -63,4 +63,4 @@ The current path-based layout is a source integration. Registry publication and 
 | Operational behavior | Capacity, cancellation, retry, parser and saturation edge tests pass; any throughput/latency/memory claim states workload, environment and observed values |
 | Release reproducibility | Relevant files are tracked, revisions/lockfiles are recorded, and consumer checkout/build inputs resolve without implicit local state |
 
-These criteria replace subjective comparisons with named companies. No external certification or unstated performance guarantee is claimed. The 2026-12-09 full workspace run records 440 passed, 0 failed and 2 ignored (the release-only protocol load test and the data doctest), including the kit doctest; the same run passed clippy and both boundary gates. Those results cover this tree's local gates; they do not establish production performance or live-provider compatibility.
+These criteria replace subjective comparisons with named companies. No external certification or unstated performance guarantee is claimed. The 2026-12-24 full workspace run records 472 passed, 0 failed and 2 ignored (the release-only protocol load test and the data doctest), including the kit doctest; the same run passed clippy and both boundary gates. Those results cover this tree's local gates; they do not establish production performance or live-provider compatibility.

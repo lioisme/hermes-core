@@ -19,8 +19,6 @@ hermes-core-protocol-anthropic-messages.workspace = true
 hermes-core-protocol-gemini.workspace = true
 async-trait.workspace = true
 serde_json.workspace = true
-# BOHRIUM_V1 D5:代理客户端构建失败落回直连的留痕
-tracing.workspace = true
 reqwest = { workspace = true, features = ["stream"] }
 futures.workspace = true
 async-stream.workspace = true

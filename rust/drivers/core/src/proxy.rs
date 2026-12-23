@@ -9,8 +9,8 @@
 //! * `socks5` 重映射 `socks5h`(远端 DNS);
 //! * **无总超时**(SSE 安全;连接超时随 [`init`] 注入,与直连同档);
 //! * 构建在锁外(socks5 代理解析可能阻塞 DNS);
-//! * 构建失败 = 返回 Err(调用方落回注入的直连 client + warn);运行期代理
-//!   不可达 = Transport 错误入既有故障转移(契约 §B1-4.3)。
+//! * 构建/语法失败 = 返回 Err,调用方 fail-closed 终止本次尝试(不回退直连);
+//!   运行期代理不可达 = Transport 错误入既有故障转移(契约 §B1-4.3)。
 //!
 //! 本模块**零厂商名、零业务语义**(trait 层中立性;ADR 记录设计判据)。
 
@@ -81,11 +81,65 @@ fn cache_key(proxy_url: &str, http1_only: bool) -> Option<String> {
     ))
 }
 
+/// OGANESSON_V1 T4.1:错误/日志里的代理 URL 脱敏(userinfo → `***`;
+/// 非法串 → 占位符)—— 密文与密码永不出现在日志与错误文本。
+pub fn redact_proxy_url(raw: &str) -> String {
+    match reqwest::Url::parse(raw) {
+        Ok(mut url) => {
+            if !url.username().is_empty() || url.password().is_some() {
+                let _ = url.set_username("***");
+                let _ = url.set_password(None);
+            }
+            url.to_string()
+        }
+        Err(_) => "<invalid proxy url>".to_string(),
+    }
+}
+
+/// 代理 URL 的脱敏回显(scheme://host:port;userinfo/路径/查询全部丢弃)。
+/// 非法串返回空串(不编造)。管理面 `proxy_url_hint` 的单源。
+pub fn proxy_hint(raw: &str) -> String {
+    match reqwest::Url::parse(raw.trim()) {
+        Ok(url) => {
+            let host = url.host_str().unwrap_or("");
+            if host.is_empty() {
+                return String::new();
+            }
+            match url.port() {
+                Some(port) => format!("{}://{}:{}", url.scheme(), host, port),
+                None => format!("{}://{}", url.scheme(), host),
+            }
+        }
+        Err(_) => String::new(),
+    }
+}
+
+fn proxy_misconfigured(detail: String) -> DriverError {
+    DriverError::BuildRequest(format!("proxy_misconfigured: {detail}"))
+}
+
 /// 取(或构建)该代理 URL 对应的出网客户端。`http1_only` = 直连客户端的
 /// `TransportProfile` 档(代理客户端与直连同档,HTTP 版本属指纹面,禁漂)。
 pub fn client_for(proxy_url: &str, http1_only: bool) -> Result<reqwest::Client, DriverError> {
-    let key = cache_key(proxy_url, http1_only)
-        .ok_or_else(|| DriverError::BuildRequest(format!("invalid proxy_url '{proxy_url}'")))?;
+    // OGANESSON_V1 T4.1:scheme 白名单前置 —— reqwest 的 Proxy::all 对未知
+    // scheme 不报错(内部退化成 HTTP CONNECT),ftp/垃圾串必须在构建前拒绝。
+    // `vless://` 只允许宿主经回环 SOCKS5 桥归一后传入(socks5h);此处直接收到
+    // vless 链接 = 宿主漏了归一,同样 fail-closed。
+    let scheme_ok = reqwest::Url::parse(proxy_url.trim())
+        .ok()
+        .is_some_and(|u| matches!(u.scheme(), "http" | "https" | "socks5" | "socks5h"));
+    if !scheme_ok {
+        return Err(proxy_misconfigured(format!(
+            "unsupported proxy_url '{}'",
+            redact_proxy_url(proxy_url)
+        )));
+    }
+    let key = cache_key(proxy_url, http1_only).ok_or_else(|| {
+        proxy_misconfigured(format!(
+            "invalid proxy_url '{}'",
+            redact_proxy_url(proxy_url)
+        ))
+    })?;
     // 命中:刷新使用时钟(锁内;先取克隆再更新时钟,避开借用冲突)。
     if let Ok(mut guard) = factory().lock() {
         if let Some((client, _)) = guard.entries.get(&key) {
@@ -146,8 +200,12 @@ fn build_proxy_client(
     } else {
         proxy_url.to_string()
     };
-    let proxy = reqwest::Proxy::all(&effective)
-        .map_err(|e| DriverError::BuildRequest(format!("invalid proxy_url '{proxy_url}': {e}")))?;
+    let proxy = reqwest::Proxy::all(&effective).map_err(|e| {
+        proxy_misconfigured(format!(
+            "invalid proxy_url '{}': {e}",
+            redact_proxy_url(proxy_url)
+        ))
+    })?;
     let mut builder = reqwest::Client::builder()
         .proxy(proxy)
         // 无总超时 = SSE 安全(直连客户端同档;响应头等待由调用面 timeout 包裹)。
@@ -163,9 +221,12 @@ fn build_proxy_client(
     if http1_only {
         builder = builder.http1_only();
     }
-    builder
-        .build()
-        .map_err(|e| DriverError::BuildRequest(format!("failed to build proxy client: {e}")))
+    builder.build().map_err(|e| {
+        proxy_misconfigured(format!(
+            "failed to build proxy client for '{}': {e}",
+            redact_proxy_url(proxy_url)
+        ))
+    })
 }
 
 #[cfg(test)]
@@ -202,5 +263,32 @@ mod tests {
         // 非法 = fail-closed(BuildRequest),禁静默直连。
         let err = client_for("http://", false).unwrap_err();
         assert!(matches!(err, DriverError::BuildRequest(_)));
+        assert!(err
+            .to_string()
+            .starts_with("request build failed: proxy_misconfigured:"));
+    }
+
+    #[test]
+    fn redaction_hides_credentials() {
+        let redacted = redact_proxy_url("http://user:secret@proxy.example:8080");
+        assert!(redacted.contains("proxy.example:8080"), "{redacted}");
+        assert!(!redacted.contains("secret"), "{redacted}");
+        assert!(!redacted.contains("user"), "{redacted}");
+        assert!(redacted.contains("***"), "{redacted}");
+        let err = client_for("not a url with secret", false)
+            .unwrap_err()
+            .to_string();
+        assert!(!err.contains("secret"), "{err}");
+        assert_eq!(
+            proxy_hint("http://user:pass@proxy.example:8080/path?x=1"),
+            "http://proxy.example:8080"
+        );
+        assert_eq!(
+            proxy_hint(
+                "vless://11111111-2222-3333-4444-555555555555@example.test:443?security=tls"
+            ),
+            "vless://example.test:443"
+        );
+        assert_eq!(proxy_hint("garbage"), "");
     }
 }

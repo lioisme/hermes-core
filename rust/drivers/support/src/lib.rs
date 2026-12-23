@@ -60,19 +60,13 @@ pub struct VendorDriver {
 
 impl VendorDriver {
     /// BOHRIUM_V1 D5(令⑤,契约 §B1-4/V-BH4):出站客户端解析 —— 凭据携代理
-    /// URL 时取代理工厂客户端(单源 `drivers_trait::proxy`;构建失败落回装配
-    /// 注入的直连 + warn)。仅服务 VendorDriver 自持的腿(gemini/目录);
+    /// URL 时取代理工厂客户端(单源 `drivers_trait::proxy`;校验/构建失败
+    /// fail-closed 终止本次尝试,不回退直连)。仅服务 VendorDriver 自持的腿(gemini/目录);
     /// OpenAI/Responses/Anthropic 腿由各自 scaffold 的 `client_for` 解析。
-    fn client_for(&self, credential: &ChannelCredential) -> reqwest::Client {
+    fn client_for(&self, credential: &ChannelCredential) -> Result<reqwest::Client, DriverError> {
         match &credential.proxy_url {
-            Some(url) => match hermes_core_drivers::proxy::client_for(url, false) {
-                Ok(c) => c,
-                Err(e) => {
-                    tracing::warn!(error = %e, "proxy client build failed; falling back to direct");
-                    self.client.clone()
-                }
-            },
-            None => self.client.clone(),
+            Some(url) => hermes_core_drivers::proxy::client_for(url, false),
+            None => Ok(self.client.clone()),
         }
     }
 }
@@ -166,8 +160,8 @@ impl VendorDriver {
         url: &str,
         policy: &OutboundPolicy,
         stream: bool,
-    ) -> reqwest::RequestBuilder {
-        let base = credential.apply_user_agent(self.client_for(credential).post(url));
+    ) -> Result<reqwest::RequestBuilder, DriverError> {
+        let base = credential.apply_user_agent(self.client_for(credential)?.post(url));
         // 流式只有空闲超时(由宿主读循环判),不设整请求总时长。
         let base = if stream {
             base
@@ -179,7 +173,9 @@ impl VendorDriver {
                 .header("x-goog-api-key", &credential.api_key),
         );
         // RHENIUM_V1 T2.1:客户端协议头(宿主白名单)最后叠加,禁覆盖鉴权。
-        hermes_core_drivers::apply_forwarded_headers(builder, policy)
+        Ok(hermes_core_drivers::apply_forwarded_headers(
+            builder, policy,
+        ))
     }
 
     async fn gemini_error(resp: reqwest::Response) -> DriverError {
@@ -223,7 +219,7 @@ impl VendorDriver {
         let url = self.gemini_endpoint(credential, physical_model, "generateContent");
         let body = build_gemini_body(request)?;
         let resp = self
-            .gemini_post(credential, &url, policy, false)
+            .gemini_post(credential, &url, policy, false)?
             .body(body.to_string())
             .send()
             .await
@@ -253,7 +249,7 @@ impl VendorDriver {
         );
         let body = build_gemini_body(request)?;
         let resp = self
-            .gemini_post(credential, &url, policy, true)
+            .gemini_post(credential, &url, policy, true)?
             .body(body.to_string())
             .send()
             .await
@@ -476,7 +472,7 @@ impl Driver for VendorDriver {
                 };
                 let url = self.gemini_endpoint(credential, &physical, "countTokens");
                 let resp = self
-                    .gemini_post(credential, &url, policy, false)
+                    .gemini_post(credential, &url, policy, false)?
                     .json(&serde_json::json!({"generateContentRequest": generate}))
                     .send()
                     .await
@@ -520,7 +516,7 @@ impl Driver for VendorDriver {
             ));
         };
         match hermes_core_drivers::fetch_catalog(
-            &self.client_for(credential),
+            &self.client_for(credential)?,
             &credential.base_url,
             spec,
             credential,

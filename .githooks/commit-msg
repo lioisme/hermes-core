@@ -1,0 +1,30 @@
+#!/bin/sh
+# 提交身份门禁:作者与提交者必须同时是业主本人(lioisme)。
+#
+# 背景:历史上出现过 hermes-agent / ZCode 等非业主身份的提交,根因是规则文档
+# 允许"临时身份提交"。身份不靠提醒保证,由钩子与 CI 结构性拒绝其它身份。
+#
+# 启用(每个克隆一次):git config core.hooksPath .githooks
+# CI 的 identity job 在每次 push 时做同样的检查(钩子可被 --no-verify 绕过,CI 不可)。
+set -u
+
+WANT_NAME='lioisme'
+WANT_EMAIL='lioisme@users.noreply.github.com'
+
+fail() {
+  echo "commit-msg: $*" >&2
+  exit 1
+}
+
+# 生效身份以 git var 为准(覆盖 -c、环境变量与配置文件三处来源)。
+check_ident() {
+  ident=$(git var "$1" 2>/dev/null) || fail "无法解析 $1"
+  name=${ident%% <*}
+  email=$(printf '%s' "$ident" | sed -n 's/^.* <\([^>]*\)> [0-9].*$/\1/p')
+  [ "$name" = "$WANT_NAME" ] || fail "$1 的姓名必须是 $WANT_NAME(当前:$name)"
+  [ "$email" = "$WANT_EMAIL" ] || fail "$1 的邮箱必须是 $WANT_EMAIL(当前:$email)"
+}
+
+check_ident GIT_AUTHOR_IDENT
+check_ident GIT_COMMITTER_IDENT
+exit 0

@@ -14,9 +14,9 @@ AI / トークンゲートウェイ向けの再利用可能な Rust 基盤。ル
 
 | パッケージ | 責務 |
 |---|---|
-| `hermes-core-primitives` | 時間、金額換算、暗号、ネットワーク識別、レート制限、AI 識別語彙 |
+| `hermes-core-primitives` | 時間、金額換算、暗号、ネットワーク識別、レート制限、VLESS プロキシリンク解析/コーデックとプロキシヘルパー |
 | `hermes-core-ai-lexicon` | 共有 AI 用語とモデルファミリー語彙 |
-| `hermes-core-data` | 呼び出し側が SQL を渡す SQLite クエリ/ページング機構、epoch と結果型 |
+| `hermes-core-data` | 呼び出し側 SQL のための方言中立クエリ原語（フィルタ、バインド、ページング）、epoch と結果スカラー型 |
 | `hermes-core-pricing` | トークン計量、整数コスト、丸め、汎用レート換算 |
 | `hermes-core-routing` | 候補順序、試行計画、容量、ヘルス、再試行、再マッチ判断 |
 | `hermes-core-usage` | 標準ライブラリのみのトークン/結果/時間サマリー |

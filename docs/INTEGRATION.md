@@ -57,7 +57,7 @@ Driver implementations can be linked with the existing inventory registrations. 
 
 An application provides its own request lifecycle, usage sink, billing gate and persistence adapter if it needs them. Those contracts are not kit exports. In particular, `UsageSpec`, `CallLog`, FK-repair masks, application error vocabularies, financial `PriceBook`/`CallQuote`, catalog SQL rows and persistent merge policy are not neutral integration requirements.
 
-`hermes-core-data` is an optional SQLite-specific helper. Callers provide SQL, trusted identifiers and their row types; values are bound separately. Callers own access checks, transactions, schema/migrations and consistency requirements. A non-SQLite gateway can use routing, protocol, catalog, statistics and pricing crates without adopting this data helper.
+`hermes-core-data` is an optional dialect-neutral query-primitive package: filters, binds, paging types and scalar codecs. Callers supply their own SQL executor, SQL, trusted identifiers and row types; values are bound separately. Callers own access checks, transactions, schema/migrations and consistency requirements. A gateway can use routing, protocol, catalog, statistics and pricing crates without adopting this data helper.
 
 ## Compatibility limits
 
@@ -89,4 +89,4 @@ node --test tools/boundary/check.test.mjs
 
 `check.mjs` includes both metadata validation and source-neutrality scanning; its six control tests include injected schema SQL, settlement fields and host identity. Also verify an actual consumer build and affected tests. Core CI must not obtain a sibling application to make checks pass. Consumer CI owns fetching its pinned sources and any frontend/database prerequisites belonging to that consumer.
 
-Current status is **verified on 2026-12-09** for this tree: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -j 2 -- -D warnings`, `cargo test --workspace -j 2` and both boundary gates passed. The run recorded 440 passed, 0 failed and 2 ignored (the release-only protocol load test and the data doctest). Record commands, source revisions and environment with results. Performance and live-provider claims require their own measured evidence; [ARCHITECTURE.md](ARCHITECTURE.md) defines the acceptance checklist.
+Current status is **verified on 2026-12-24** for this tree: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -j 2 -- -D warnings`, `cargo test --workspace -j 2` and both boundary gates passed. The run recorded 472 passed, 0 failed and 2 ignored (the release-only protocol load test and the data doctest). Record commands, source revisions and environment with results. Performance and live-provider claims require their own measured evidence; [ARCHITECTURE.md](ARCHITECTURE.md) defines the acceptance checklist.

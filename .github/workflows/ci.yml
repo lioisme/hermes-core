@@ -2,8 +2,9 @@ name: Hermes Core CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,6 +14,40 @@ permissions:
   contents: read
 
 jobs:
+  # 提交身份门禁:新增提交的作者与提交者必须同时是业主本人。本地钩子可被
+  # --no-verify 绕过,这里是兜底。存量历史中的非业主提交已在 main 祖先链上,
+  # 不计入检查区间(新分支的首跑按 origin/main..HEAD 取增量)。
+  identity:
+    name: Committer identity
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hermes-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hermes-core
+          fetch-depth: 0
+      - name: Every new commit is authored and committed by the owner
+        env:
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          zero=0000000000000000000000000000000000000000
+          if [ -n "$PR_BASE" ]; then range="$PR_BASE..HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "$zero" ]; then range="$BEFORE..HEAD"
+          else range="origin/main..HEAD"; fi
+          want='lioisme <lioisme@users.noreply.github.com>'
+          bad=$(git log "$range" --format='%an <%ae>|%cn <%ce>' \
+            | awk -F'|' -v w="$want" '$1 != w || $2 != w' | sort -u)
+          if [ -n "$bad" ]; then
+            echo "::error::commits not authored and committed by the owner in $range:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "identity OK: $(git rev-list --count "$range") commit(s)"
+
   core:
     runs-on: ubuntu-latest
     defaults:
@@ -22,6 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: hermes-core
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -41,3 +77,16 @@ jobs:
         run: node tools/boundary/check.mjs .
       - name: boundary gate negative controls
         run: node --test tools/boundary/check.test.mjs
+      - name: Install gitleaks (pinned)
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_x64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+      - name: Scan history for secrets
+        run: gitleaks git --config .gitleaks.toml --redact .
+      - name: Install cargo-deny / cargo-audit
+        run: cargo install cargo-deny cargo-audit --locked
+      - name: cargo deny (licenses / advisories / bans)
+        run: cargo deny check
+      - name: cargo audit (RustSec advisories)
+        run: cargo audit

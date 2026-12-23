@@ -95,17 +95,15 @@ pub struct AnthropicDriver {
 
 impl AnthropicDriver {
     /// BOHRIUM_V1 D5(令⑤,契约 §B1-4/V-BH4):出站客户端解析 —— 同
-    /// `OpenAIDriver::client_for`(凭据代理 → 工厂;失败/无代理 = 直连)。
-    fn client_for(&self, credential: &hermes_core_drivers::ChannelCredential) -> reqwest::Client {
+    /// `OpenAIDriver::client_for`(凭据代理 → 工厂;无代理 = 注入的直连;
+    /// 代理校验/构建失败 fail-closed)。
+    fn client_for(
+        &self,
+        credential: &hermes_core_drivers::ChannelCredential,
+    ) -> Result<reqwest::Client, DriverError> {
         match &credential.proxy_url {
-            Some(url) => match hermes_core_drivers::proxy::client_for(url, false) {
-                Ok(c) => c,
-                Err(e) => {
-                    tracing::warn!(error = %e, "proxy client build failed; falling back to direct");
-                    self.client.clone()
-                }
-            },
-            None => self.client.clone(),
+            Some(url) => hermes_core_drivers::proxy::client_for(url, false),
+            None => Ok(self.client.clone()),
         }
     }
 }
@@ -173,12 +171,12 @@ impl AnthropicDriver {
         credential: &ChannelCredential,
         url: String,
         policy: &hermes_core_drivers::OutboundPolicy,
-    ) -> reqwest::RequestBuilder {
+    ) -> Result<reqwest::RequestBuilder, DriverError> {
         // CRAFT_V1 D4:附加头统一三腿生效(vendor_config.headers;会话头胜出
         // 由合并序保证);鉴权风格按厂商声明。RHENIUM_V1 T2.1:客户端
         // `anthropic-beta` 等协议头在此之后叠加,禁覆盖鉴权/content-type。
         let builder = credential
-            .apply_user_agent(self.client_for(credential).post(url))
+            .apply_user_agent(self.client_for(credential)?.post(url))
             .header("anthropic-version", ANTHROPIC_VERSION)
             .header("content-type", "application/json");
         let builder = match self.auth {
@@ -186,7 +184,9 @@ impl AnthropicDriver {
             AnthropicAuth::Bearer => builder.bearer_auth(&credential.api_key),
         };
         let builder = credential.apply_extra_headers(builder);
-        hermes_core_drivers::apply_forwarded_headers(builder, policy)
+        Ok(hermes_core_drivers::apply_forwarded_headers(
+            builder, policy,
+        ))
     }
 
     /// VANTAGE_V1 D4:厂商信封强制流式而上游只收 `stream:true` 时,流式上行后
@@ -207,7 +207,7 @@ impl AnthropicDriver {
                 .is_none_or(|p| p == hermes_core_drivers::Protocol::AnthropicMessages),
         );
         let resp = self
-            .post(credential, url, policy)
+            .post(credential, url, policy)?
             .timeout(policy.request)
             .body(body.to_string())
             .send()
@@ -261,15 +261,19 @@ impl AnthropicDriver {
         Ok(out)
     }
 
-    fn get_models(&self, credential: &ChannelCredential, url: String) -> reqwest::RequestBuilder {
+    fn get_models(
+        &self,
+        credential: &ChannelCredential,
+        url: String,
+    ) -> Result<reqwest::RequestBuilder, DriverError> {
         let builder = credential
-            .apply_user_agent(self.client_for(credential).get(url))
+            .apply_user_agent(self.client_for(credential)?.get(url))
             .header("anthropic-version", ANTHROPIC_VERSION);
         let builder = match self.auth {
             AnthropicAuth::XApiKey => builder.header("x-api-key", &credential.api_key),
             AnthropicAuth::Bearer => builder.bearer_auth(&credential.api_key),
         };
-        credential.apply_extra_headers(builder)
+        Ok(credential.apply_extra_headers(builder))
     }
 
     async fn upstream_error(resp: reqwest::Response) -> DriverError {
@@ -1424,7 +1428,7 @@ impl Driver for AnthropicDriver {
         };
         let url = format!("{}/count_tokens", self.endpoint(credential, &physical));
         let resp = self
-            .post(credential, url, policy)
+            .post(credential, url, policy)?
             .timeout(policy.request)
             .json(&body)
             .send()
@@ -1505,7 +1509,7 @@ impl Driver for AnthropicDriver {
                 .is_none_or(|p| p == hermes_core_drivers::Protocol::AnthropicMessages),
         );
         let resp = self
-            .post(credential, url, policy)
+            .post(credential, url, policy)?
             .timeout(policy.request)
             .body(body.to_string())
             .send()
@@ -1561,7 +1565,7 @@ impl Driver for AnthropicDriver {
                 .is_none_or(|p| p == hermes_core_drivers::Protocol::AnthropicMessages),
         );
         let resp = self
-            .post(credential, url, policy)
+            .post(credential, url, policy)?
             .body(body.to_string())
             .send()
             .await
@@ -1691,7 +1695,7 @@ impl Driver for AnthropicDriver {
                 url.push_str(a);
             }
             let resp = self
-                .get_models(credential, url)
+                .get_models(credential, url)?
                 .timeout(policy.request)
                 .send()
                 .await

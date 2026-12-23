@@ -1,6 +1,6 @@
 # Hermes Core domain and functional inventory
 
-This is the public-capability inventory of the current 14-crate workspace: thirteen implementation crates and one facade. It describes source responsibilities, not successful execution, exhaustive vendor compatibility or a performance certification. Current status: **verified on 2026-12-09** for this tree.
+This is the public-capability inventory of the current 14-crate workspace: thirteen implementation crates and one facade. It describes source responsibilities, not successful execution, exhaustive vendor compatibility or a performance certification. Current status: **verified on 2026-12-24** for this tree.
 
 Paths below are relative to the repository root. Rust source remains authoritative for exact signatures, defaults and error behavior. [ARCHITECTURE.md](ARCHITECTURE.md) defines ownership; [INTEGRATION.md](INTEGRATION.md) defines imports and consumer obligations.
 
@@ -19,6 +19,7 @@ Source root: `rust/foundation/primitives/src/`.
 | `rate_governor` | `RateGovernor`, bounded RPM-window waiting and cleanup; exported at crate root |
 | `ratelimit` | Generic keyed `RateLimiter`, cap/overflow policies, window checks, overflow observations and sweeping |
 | `time` | UTC epoch seconds/milliseconds/nanoseconds, RFC3339/RFC1123 and compact formatting/parsing, year/day boundaries and unit conversion |
+| `vless` | VLESS proxy-link parsing/formatting (`parse_vless_link`, `format_vless_link`) and request/response header codecs (TLS, REALITY, Vision flows) |
 
 These helpers do not load application settings or own identity records, credential storage or an encryption-domain namespace. (UNHEXQUADIUM_V1 TH-WP-06: the AI/client vocabularies moved to `hermes-core-ai-lexicon` below; this crate is now AI-free and directly reusable by any project.)
 
@@ -39,12 +40,12 @@ Sources: `rust/foundation/data/src/lib.rs`, `epoch.rs`.
 
 | Module/surface | Public capabilities |
 |---|---|
-| `epoch` | `TimeStamp`: epoch/RFC3339 conversion, day buckets and SQLite scalar codec; `Outcome`: parse/string/integer status representation |
+| `epoch` | `TimeStamp`: epoch/RFC3339 conversion, day buckets and scalar codec; `Outcome`: parse/string/integer status representation |
 | Crate root pagination | `PageQuery`, `PageWindow`, `PageMeta`, `Page<T>`, `MAX_PAGE_DEPTH`, `clamp_page_depth`; bounded page/window resolution |
-| Crate root filters | `Bind`, `BindOne`, `Filter`: optional, multi-bind and IN conditions, SQL predicate text and ordered value collection; `bind_filter` |
-| Crate root execution | `PagedArgs`, `run_paged`, `run_paged_tx`, `run_paged_split`: caller-supplied count/list SQL and typed rows; `column_names` for inspection |
+| Crate root filters | `Bind`, `BindOne`, `Filter`: optional, multi-bind and IN conditions, SQL predicate text and ordered value collection |
+| Crate root arguments | `PagedArgs`: caller-supplied count/list SQL, filters and window; execution belongs to the consumer's SQL adapter |
 
-This package is SQLite-specific. It owns neither SQL identifiers nor table relationships. A consumer controls trusted SQL, value validation, access rules and transactions. Empty `cond_in` does not create a false predicate; short-circuit empty-result semantics in the caller.
+This package is dialect-neutral. It owns neither SQL identifiers nor table relationships. A consumer controls trusted SQL, value validation, access rules and transactions. Empty `cond_in` does not create a false predicate; short-circuit empty-result semantics in the caller.
 
 ## Pricing arithmetic — `hermes-core-pricing`
 
@@ -62,9 +63,9 @@ Source root: `rust/core/routing/src/`. Identifiers are supplied by the caller an
 
 | Public module | Public capabilities |
 |---|---|
-| `strategy` | `RouteLeg`, `RotationState`, `select_order`, rotation charging; priority/weight/failover/random candidate ordering |
-| `policy` | `RoutePolicyKind`, `PolicyCtx`, `RoutePolicy`, priority-weight, weighted round-robin, failover, random and least-inflight implementations; `InflightCounters`; `route_policy` selection |
-| `planning` | `EndpointSlot`, `AttemptSlot`, `KeyRotation`, `plan_attempts`; `AttemptPolicyKind`/`AttemptPolicy` and credential-major, endpoint-major round-robin, weighted-random and fill-first policies |
+| `strategy` | `RouteLeg`, `RotationState`, `select_order`, rotation charging; ordered/weighted candidate ordering helpers |
+| `policy` | `RoutePolicyKind` (`ordered` | `weighted`), `PolicyCtx`, `RoutePolicy`, `OrderedPolicy` and `WeightedPolicy`; retired names parse as migration aliases; `InflightCounters`; `route_policy` selection |
+| `planning` | `EndpointSlot`, `AttemptSlot`, `KeyRotation`, `plan_attempts`; `AttemptPolicyKind`/`AttemptPolicy` (`rotate` | `ordered` | `weighted`) and credential-major/endpoint-major ordering; retired names collapse to `rotate` |
 | `capacity` | `CapacityLimits`, `CapacityState`, provider snapshots/rejections, generation/availability notification, limit updates, model admission and waiters, `ModelCapacityPermit`, `CapacityWaitGuard`, `CapacityPermit`, attachment/release/cooldown |
 | `health` | `LegKey`, opaque account keys, `AccountWindowKey`, `BreakerState`, `LegHealth` and snapshots; cooldown/demotion, success/error-rate recording, block seeding/reset and counters; `demote_key_for` |
 | `resilience` | `ErrorRateWindow`, `ResilienceParams`, `RetryBudget`: rolling error decisions, backoff/cooldown, route/channel/same-leg/time budgets and tail-wait bounds |
@@ -111,7 +112,7 @@ Source root: `rust/drivers/core/src/`.
 | Crate root invocation | `Driver`: invoke/stream, optional native token counting, model listing, validation and declared optional capabilities; `OutboundPolicy`, `TransportProfile`, convergence and `DriverError` |
 | `facade` | `FacadeDriver`: delegate invocation through a selected manifest view |
 | `fault` | `FailureClass`, HTTP-status policy, code/message classification, retry-after parsing, envelope diagnostics and error-signal matching |
-| `proxy` | `init`, `init_with_ua`, `client_for`, `cached_len`: configured process-local proxy-client factory/cache |
+| `proxy` | `init`, `init_with_ua`, `gateway_user_agent`, `client_for` (returns `Result`, fail-closed, no direct fallback), `proxy_hint`, `redact_proxy_url`, `cached_len`: configured process-local proxy-client factory/cache |
 | `rectify` | Private-parameter filtering, leading-thought separation, tool-argument repair, thinking-signature removal/budget repair and explicit media-to-text degradation |
 | `sse` | `SseSideParser`, `SsePayload`: incremental byte/line parsing, finalization and overflow observation |
 | `wire` | Canonical message/model/request/response, image/embedding/stream types; content conversion, usage slots, request-id extraction, reasoning normalization and explicit token estimation |
@@ -153,4 +154,4 @@ Source: `rust/kit/src/lib.rs`. Reexports: `primitives`, `data`, `pricing`, `rout
 - Core source includes the three generic-statistics tests, twenty pricing arithmetic tests, routing/adapter/primitive tests, and the kit doctest. Application-specific test definitions remain with application implementations rather than being discarded.
 - `tools/boundary/check.test.mjs` has six controls: valid/empty graphs, renamed forbidden dependencies, normal/dev edge enforcement, stale edges, host/external-path rejection, and schema SQL/settlement/host-identity injection behind a clean graph.
 - `check.mjs` combines metadata validation with crate-source neutrality scanning. Those address different failure modes; finite scan patterns do not replace source review. Independent builds and an actual consumer compile are required for acceptance.
-- Test-definition counts and generated coverage inventories are not successful test results. Separately, the 2026-12-09 full workspace run records **440 passed, 0 failed, 2 ignored** (the release-only protocol load test and the data doctest), including the kit doctest; the same run passed clippy and both boundary gates. No performance benchmark or live upstream result is asserted.
+- Test-definition counts and generated coverage inventories are not successful test results. Separately, the 2026-12-24 full workspace run records **472 passed, 0 failed, 2 ignored** (the release-only protocol load test and the data doctest), including the kit doctest; the same run passed clippy and both boundary gates. No performance benchmark or live upstream result is asserted.

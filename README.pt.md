@@ -16,9 +16,9 @@ os caminhos de importação suportados e os limites de compatibilidade.
 
 | Pacote | Responsabilidade |
 |---|---|
-| `hermes-core-primitives` | Tempo, conversão monetária, criptografia, identidade de rede, limitação de taxa e vocabulários de identidade de IA |
+| `hermes-core-primitives` | Tempo, conversão monetária, criptografia, identidade de rede, limitação de taxa, análise/codificação de links VLESS e auxiliares de proxy |
 | `hermes-core-ai-lexicon` | Terminologia de IA e vocabulários de famílias de modelos |
-| `hermes-core-data` | Mecânica de consulta/paginação SQLite com SQL fornecido pelo chamador; tipos de epoch e resultado |
+| `hermes-core-data` | Primitivas de consulta neutras de dialeto (filtros, vínculos, paginação) para SQL do chamador; tipos escalares de epoch e resultado |
 | `hermes-core-pricing` | Medição de tokens, custos inteiros, arredondamento e escala genérica de taxas |
 | `hermes-core-routing` | Ordenação de candidatos, planeamento de tentativas, capacidade, saúde, retry e rematch |
 | `hermes-core-usage` | Resumos de tokens/resultados/duração apenas com a biblioteca padrão |

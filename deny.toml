@@ -1,0 +1,68 @@
+# cargo-deny 配置(STACK_V1 S6.3:供应链门禁 —— licenses / advisories / bans)
+# 文档:https://embarkstudios.github.io/cargo-deny/
+#
+# 策略:
+# - licenses:本项目自身 = AGPL-3.0-only;依赖面只准入宽松许可(第三方 copyleft 逐条评审)
+# - advisories:deny 未修复漏洞(RustSec)
+# - bans:multiple-versions 起步为 warn(不阻断;后续收敛后可升 deny)
+
+[graph]
+# 多平台目标都要扫(release 矩阵 8 平台)
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+    # chrono 已进入 unmaintained 列表(RUSTSEC-2026-0543),但无同面替代且不构成
+    # 已知漏洞;到期前完成迁移评估。
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained (not a vulnerability); migration evaluated before expiry" },
+    # libsqlite3-sys 0.30.1 bundles SQLite <3.54（CVE-2026-119375）。本批不 port
+    # sqlx 0.9（API 断裂）；缓解 = 数据目录仅本机可信写者（服务运行用户）。
+    { id = "RUSTSEC-2026-0459", reason = "bundled SQLite CVE-2026-119375; sqlx 0.9 port pending; DB dir is written only by the service user" },
+    # rsa 0.9 仅经 sqlx 的可选 MySQL 驱动进入锁文件;本工作区只启用 sqlite 驱动,不编译。
+    { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 is an optional sqlx-mysql dependency; workspace enables only the sqlite driver" },
+    # quick-xml 只作为 email-address-parser 的构建期依赖进入本图,运行期不解析 XML。
+    { id = "RUSTSEC-2026-0194", reason = "quick-xml is build-time only (email-address-parser build-dependency); no runtime XML parsing" },
+    { id = "RUSTSEC-2026-0195", reason = "quick-xml is build-time only (email-address-parser build-dependency); no runtime XML parsing" },
+]
+
+[licenses]
+version = 2
+allow = [
+    "AGPL-3.0-only",
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "OpenSSL",
+    # 传递性宽松许可：quoted_printable (0BSD) 与 webpki-roots (CDLA-Permissive-2.0)。
+    "0BSD",
+    "CDLA-Permissive-2.0",
+]
+# 常见传递性例外(如 ring 的 OpenSSL/Apache 双许可、webpki 相关)
+exceptions = [
+    { allow = ["OpenSSL"], crate = "ring" },
+    { allow = ["ISC", "MIT", "OpenSSL"], crate = "webpki" },
+    # mailchecker 的一次性域名数据链使用 MPL-2.0（fast_chemail/ascii_utils）。
+    # MPL-2.0 = 文件级弱 copyleft;本仓不修改这两个 crate。
+    { allow = ["MPL-2.0"], crate = "fast_chemail" },
+    { allow = ["MPL-2.0"], crate = "ascii_utils" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

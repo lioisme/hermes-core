@@ -860,7 +860,6 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tokio",
- "tracing",
  "url",
  "uuid",
 ]
@@ -989,7 +988,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
- "tracing",
 ]
 
 [[package]]

@@ -13,9 +13,9 @@
 
 | 包 | 职责 |
 |---|---|
-| `hermes-core-primitives` | 时间、金额换算、密码学、网络身份、限流与 AI 身份词表 |
+| `hermes-core-primitives` | 时间、金额换算、密码学、网络身份、限流、VLESS 代理链接解析/编解码与代理辅助 |
 | `hermes-core-ai-lexicon` | 共享 AI 术语与模型家族词表 |
-| `hermes-core-data` | 由调用方提供 SQL 的 SQLite 查询/分页机制；epoch 与结果类型 |
+| `hermes-core-data` | 面向调用方 SQL 的方言中立查询原语（过滤、绑定、分页）；epoch 与结果标量类型 |
 | `hermes-core-pricing` | Token 计量、整数成本、取整与通用倍率换算 |
 | `hermes-core-routing` | 候选排序、尝试计划、容量、健康、重试与重匹配决策 |
 | `hermes-core-usage` | 仅依赖标准库的 token / 结果 / 时长汇总 |

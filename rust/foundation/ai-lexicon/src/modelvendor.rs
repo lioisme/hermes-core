@@ -28,9 +28,11 @@
 //!    `us.anthropic.claude-…`/`us.amazon.nova-…`),互斥设计 ⇒ 归属与遍历顺序无关;
 //!    先专后泛保留(微调品牌先于基座家族)。**禁具体模型字面量分支**(OP-01 臂).
 //!
-//! 双实现 parity:前端镜像 `webui/src/lib/modelvendor.ts` 同算法同表,黄金语料
-//! `scripts/validation/modelvendor_corpus.json`(≥400 条,目录抽样 +
-//! 历届黄金用例 + 反例集)双侧同语料断言全等(OP-02 臂 = CI parity 脚本)。
+//! 双实现 parity:前端镜像(hermes-web `src/lib/domain/modelvendor.ts`)同算法同表,
+//! 黄金语料 `tests/fixtures/modelvendor_corpus.json`(本 crate 内;≥400 条,目录抽样 +
+//! 历届黄金用例 + 反例集)是**唯一副本** —— OGANESSON_V1 之前网关仓另持一份逐字
+//! 相同的拷贝,两份只靠人工同步;现在前端的 `modelvendor.spec.ts` 与网关的 parity
+//! 脚本都从同级检出读这一份,双侧同语料断言全等(OP-02 臂)。
 //!
 //! 规则余留:
 //! * **未收录 = `Other`(其它)**、**无锚 = `Unknown`(未知)** —— 空串不猜身份
@@ -989,8 +991,9 @@ pub fn classify(model_id: &str) -> ModelVendor {
 #[cfg(test)]
 mod mendelevium_golden_tests {
     /// MENDELEVIUM_V1 D6(MD-34):归一化黄金语料 —— 与前端镜像
-    /// `webui/src/lib/modelvendor.ts::normalizeModelId` **共读同一份夹具**
-    /// (`webui/src/lib/__tests__/fixtures/model-id-golden.json`)。
+    /// `normalizeModelId`(hermes-web `src/lib/domain/modelvendor.ts`)**共读同一份夹具**:
+    /// 本文件是唯一副本(OGANESSON_V1 T2.1 之前前端另持一份逐字相同的副本,只靠人工同步),
+    /// 前端 `model-vendor-golden.spec.ts` 从同级检出读它。
     /// 任一侧算法漂移 ⇒ 本测试或前端同名测试即红(禁各写一份表)。
     #[test]
     fn normalize_model_id_matches_shared_golden_corpus() {
@@ -1022,8 +1025,8 @@ mod tests {
     use super::*;
     use serde::Deserialize;
 
-    /// 黄金语料 parity(vitest 侧同读):由 `scripts/validation/modelvendor_corpus.mjs`
-    /// 生成并提交,双实现各跑同语料断言全等 = 契约(OP-02 臂)。
+    /// 黄金语料 parity(vitest 侧同读):语料随 crate 提交、`include_str!` 编译期读入,
+    /// 双实现各跑同语料断言全等 = 契约(OP-02 臂)。
     #[derive(Deserialize)]
     struct Corpus {
         #[serde(rename = "entries")]
@@ -1041,7 +1044,7 @@ mod tests {
     fn golden_corpus_parity() {
         let raw = include_str!("../tests/fixtures/modelvendor_corpus.json");
         let corpus: Corpus = serde_json::from_str(raw)
-            .expect("黄金语料 JSON 必须可解析(scripts/validation/modelvendor_corpus.json)");
+            .expect("黄金语料 JSON 必须可解析(tests/fixtures/modelvendor_corpus.json)");
         assert!(
             corpus.entries.len() >= 400,
             "黄金语料须 ≥400 条,现值 {}",

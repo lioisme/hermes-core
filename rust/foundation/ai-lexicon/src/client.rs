@@ -4,7 +4,7 @@
 //! (`usage_spec.rs` 旧 `GroupDim::Client = NULLIF(l.user_agent,'')`),同一客户端
 //! 的 `claude-code/1.9` 与 `claude-code/2.0` 是两组,未收录的客户端各有各的名字,
 //! 「市面上主流客户端」无处内置。旧形态在前端做标签投影
-//! (`webui/src/lib/clientName.ts` 正则表)= 第二实现 + 服务端不可分组。
+//! (hermes-web `src/lib/domain/clientName.ts` 正则表)= 第二实现 + 服务端不可分组。
 //!
 //! **本模块** = 归一目录的唯一声明位:调用落账时把 UA 原串归一为闭集键
 //! (`client_key` 列,迁移 058),分组/过滤/呈现全部吃键;原串仍留在
@@ -20,7 +20,7 @@
 //! lobe 里叫 `zai`);③ 键名分叉(`claude-code` vs `claudecode`、`roo-code` vs
 //! `roocode`、`gemini-cli` vs `geminicli`、`kilo-code` vs `kilocode`)。
 //!
-//! **现值域 = lobe「应用」列表的键**(`webui/src/lib/brandAssets.gen.ts` 的
+//! **现值域 = lobe「应用」列表的键**(hermes-web `src/lib/brandAssets.gen.ts` 的
 //! `category === 'Application'`),逐键机械对账、零自造:
 //! * 键名与 lobe 逐字同形(图标 = 键直出,零第二映射);
 //! * **不具应用身份的 UA 串**(HTTP 库 / SDK / 运行时 / 自建中转)统一归 `Other`
@@ -144,7 +144,7 @@ pub struct Rule {
 /// needle 一律小写 ASCII;匹配对 UA 做 ASCII 小写归一。
 ///
 /// **值域纪律(PLUMBUM_V1 D1)**:目标键必须是 lobe「应用」键(与
-/// `webui/src/lib/brandAssets.gen.ts` 的 `category === 'Application'` 逐键等值,
+/// hermes-web `src/lib/brandAssets.gen.ts` 的 `category === 'Application'` 逐键等值,
 /// 由 `scripts/validation/identity_sets.mjs` 双向对账)。**禁**在此新增
 /// 「HTTP 库 / SDK / 运行时 / 自建中转」类自建键 —— 它们没有 lobe 应用身份,
 /// 统一落 `Other`(业主令⑩:客户端识别只认 lobe 应用列表)。
@@ -189,7 +189,7 @@ pub static BUILTIN_PATTERNS: &[(Mode, &str, &str)] = &[
 ];
 
 /// 内置展示名(key → 权威英文名;**逐字取自 lobe 上游 title**,管理面行名直接吃它,
-/// 前端零词典投影)。见 `webui/src/lib/brandAssets.gen.ts` 的 `title` 字段。
+/// 前端零词典投影)。见 hermes-web `src/lib/brandAssets.gen.ts` 的 `title` 字段。
 pub static BUILTIN_DISPLAY: &[(&str, &str)] = &[
     ("zai", "Z.ai"),
     ("claudecode", "Claude Code"),

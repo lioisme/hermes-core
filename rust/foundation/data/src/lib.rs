@@ -9,7 +9,7 @@
 //! 本 crate 是 foundation 层纯查询原语:**零业务语义、零 Web 层依赖、
 //! 零数据库驱动依赖**。T4(2026-12-18)将 SQLite 绑定/执行助手
 //! (`BindOne`/`bind_filter`/`run_paged`/`run_paged_tx`/`run_paged_split`/
-//! `column_names`)迁至宿主 crate `hermes-router-db`;本 crate 自此零
+//! `column_names`)迁至消费方自己的 SQL 适配 crate;本 crate 自此零
 //! SQLite 后端类型。`sqlx` 依赖仅保留 `derive` 特性(TimeStamp/Outcome 的
 //! `#[sqlx(transparent)]` 类型派生;无 runtime、无 backend feature)。
 //! 消费方向单向:data ← account、data ← api(网关);任何反向依赖或业务表
@@ -21,18 +21,10 @@
 //! ```ignore
 //! let f = Filter::new().cond("u.is_active = ?", Bind::I64(1).into());
 //! let page = PageQuery { page: Some(2), page_size: Some(50) }.window();
-//! let page: Page<(String, i64)> = hermes_router_db::run_paged(
-//!     &pool,
-//!     PagedArgs {
-//!         count_sql: &format!("SELECT COUNT(*) FROM records u{}", f.where_sql()),
-//!         list_sql: &format!(
-//!             "SELECT u.name, u.version FROM records u{} ORDER BY u.name COLLATE NOCASE, u.id",
-//!             f.where_sql()
-//!         ),
-//!         filter: &f,
-//!         window: page,
-//!     },
-//! ).await?;
+//! // 消费方用自己提供的 SQL 执行器绑定 PagedArgs 并执行：
+//! // Page<(String, i64)> = executor.run_paged(
+//! //     &pool, PagedArgs { count_sql, list_sql, filter: &f, window: page },
+//! // ).await?;
 //! // page.meta = PageMeta { total, page, page_size };page.items = Vec<T>
 //! ```
 //!
@@ -142,8 +134,8 @@ pub enum Bind {
 /// 动态 WHERE 条件拼装 + 参数收集(收敛 list_filtered 式手拼 + 逐条件 bind 两遍)。
 ///
 /// `where_sql()` 产出以 `" WHERE "` 起始的片段或空串,可直接拼接进
-/// count/list 两条 SQL;`binds()` 按条件追加顺序排列,由宿主
-/// `hermes-router-db::run_paged` 统一绑定(LIMIT/OFFSET 追加其后)。
+/// count/list 两条 SQL;`binds()` 按条件追加顺序排列,由消费方的查询执行器
+/// 统一绑定(LIMIT/OFFSET 追加其后)。
 #[derive(Debug, Default, Clone)]
 pub struct Filter {
     conds: Vec<String>,
