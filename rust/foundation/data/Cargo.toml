@@ -11,7 +11,7 @@ authors.workspace = true
 serde.workspace = true
 # T4:仅保留 derive(TimeStamp/Outcome 的 #[sqlx(transparent)] 类型派生);
 # 无 runtime、无 sqlite/postgres backend feature —— 本 crate 不再是驱动依赖。
-sqlx = { version = "0.8", default-features = false, features = ["derive"] }
+sqlx = { version = "0.9", default-features = false, features = ["derive"] }
 hermes-core-primitives.workspace = true
 
 [dev-dependencies]
